@@ -21,6 +21,7 @@ import { Builders } from "@mbse/schemas/Framework";
 import * as Model from "../Framework/Model.js";
 import * as Statements from "./Statements.js";
 
+export * as Definitions from "./Definitions.js";
 export * as Parse from "./Parse.js";
 export * as Print from "./Print.js";
 export * as Standards from "./Standards.js";
