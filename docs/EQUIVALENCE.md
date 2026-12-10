@@ -85,7 +85,7 @@ A difference that a sibling's gap causes, not a language's mechanics, listed unt
 The port ([Porting to the stabilized mbse-schemas and mbse-expressions](proposals/port/README.md)) brings the
 languages over one stage at a time, and each implementation sets aside 0.3's code, suites and tutorials until their
 stages: Python by `pyproject.toml`'s `--ignore` and coverage `omit`, TypeScript by `tsconfig.json`'s `exclude`, the
-notebook runner's `SET_ASIDE` and `package.json`'s `c8.exclude`. Both hold stage 2, the framework and Python 3 (FRM,
+notebook runner's `SET_ASIDE` and `.c8rc.json`'s `exclude`. Both hold stage 2, the framework and Python 3 (FRM,
 P3PRS, P3PRT, P3DEF, P3CHK, P3CONF). The suites of stage 3, TypeScript 5 and the transpiler (TS5PRS, TS5PRT, TS5DEF,
 TS5CHK, TS5CONF, TRN), and of stage 4, C and C++ (CPRS to CCHK, XPRS to XCHK), are Python's alone until TypeScript
 reaches them, and so are their corpus files.

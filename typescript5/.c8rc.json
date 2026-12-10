@@ -4,7 +4,14 @@
   ],
   "exclude": [
     "tests/**",
-    "src/Conformance/**"
+    "src/Conformance/**",
+    "src/Bridges/**",
+    "src/Ccpp/**",
+    "src/Python/**",
+    "src/Transpilers/**",
+    "src/TypeScript/**",
+    "src/Verilog/**",
+    "src/Framework/Syntax.ts"
   ],
   "reporter": [
     "text"
