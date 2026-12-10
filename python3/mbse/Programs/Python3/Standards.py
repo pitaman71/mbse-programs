@@ -14,13 +14,15 @@ annotation which is hacky anyway"):
   `Expressions.Framework.Covers`, and `grammar_clauses`, through `Expressions.Framework.Specifies`, and adds it to the
   framework's union of dialects, `Expressions.Framework.Dialect`, as the branch `programs_python3`, which both relations
   link. Run after `Programs.Python3`'s install, in a transaction of its own; run again, it writes nothing.
-- `define` writes the singleton `Programs.Python3` covering Python 3.0 to 3.15, each by its published name
-  (`Python 3.12`), an `Expressions.Framework.Standard` with its body (`org.python`) and its version, and holding the
-  statement and clause kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`); and owning its
-  grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or forbidden by each version, written by mbse-expressions'
-  writer (`Framework.Standards.grammar_clauses_spec`). Run after `install`, in a transaction of its own; run again, it
-  writes nothing. Its frame binds the language (`dialect`, as that writer names it), each version by its name spelled
-  as an identifier (`Python_3_12`) and each grammar clause by its index (`grammar_clause_0`).
+- `define` writes the singleton `Programs.Python3` covering Python 3.0 to 3.15, each by its published name (`Python
+  3.12`), an `Expressions.Framework.Standard` with its body (`org.python`) and its version, and holding the statement
+  and clause kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`), 3.0's entries flagged `before`
+  and 3.15's `after` (`Framework.Standards.editions_spec`), so that Python 3.16, which the data does not represent, is
+  guessed to have what 3.15 has; and owning its grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or forbidden
+  by each version, written by mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`). Run after
+  `install`, in a transaction of its own; run again, it writes nothing. Its frame binds the language (`dialect`, the
+  symbol it gives the writer), each version by its name spelled as an identifier (`Python_3_12`) and each grammar clause
+  by its index (`grammar_clause_0`).
 - `prepare(store)` runs, each in a transaction of its own, mbse-expressions' `define`s for `Python3`, `Python Types`
   and `Python Patterns` (which record the expression, type and pattern kinds each version has, and their terms'
   grammar clauses, and which `Python3.store()` does not run), then `install` and `define`; it gives the store back.
@@ -40,6 +42,13 @@ on; the first holds a `variable`, or an `attribute` or a `call` taking the neste
 of a dotted name`, which no version names. `Check` reads the two as alternatives of one production: a decorator is
 fine in a version that allows either one it takes *(agent)*.
 
+And what Python 3.7 removed: the names `async` and `await`, which it reserved, where a statement declares them, a
+definition's or an `except` clause's `name`, `global`'s and `nonlocal`'s `names` and an alias' `asname`
+(`FunctionDef.name 'async' or 'await'`), allowed by 3.0 to 3.6, as mbse-expressions' `Python3` records them where a
+term refers to them (`variable.name 'async' or 'await'`). An alias' `name` and a from-import's `module`, dotted names,
+are not: a grammar clause says what a property's value is, not what a part of it is *(agent)*. Python 3.0 to 3.15
+removed nothing else a statement holds; Python 2's `print` and `exec` statements were never Python 3's.
+
 Decided by the agent, each *(agent)*:
 
 - **The language owns its own standards and grammar clauses**, as each of mbse-expressions' dialects owns its own
@@ -56,6 +65,7 @@ Decided by the agent, each *(agent)*:
   value objects (`Alias`, `WithItem`) and named containers are parts of the statements that hold them.
 - **A decorator holding any term** holds a term of any of `Python3`'s kinds but its extensions and invalid syntax
   (`ANY`).
+- **An alias' grammar clauses are the language's**, `Programs.Python3.Alias` a part of the imports that hold it.
 """
 
 from __future__ import annotations
@@ -91,6 +101,10 @@ ANY = tuple(tag for tag in PythonExpressions.DIALECT.kinds()
 
 _DEFINITIONS = ("FunctionDef", "AsyncFunctionDef", "ClassDef")
 _DOTTED = ("variable", "attribute")
+_RESERVED = ("async", "await")
+_NAMED = (*((kind, "name") for kind in (*_DEFINITIONS, "ExceptHandler")), ("Global", "names"), ("Nonlocal", "names"),
+          ("Alias", "asname"))
+"""The names a statement or an alias declares, each by its kind and its property, an identifier or identifiers."""
 
 GRAMMAR_CLAUSES = (
     *(FS.values(f"{kind}.is_lazy", kind, "is_lazy", (True,), VERSIONS[15:]) for kind in ("Import", "ImportFrom")),
@@ -105,6 +119,8 @@ GRAMMAR_CLAUSES = (
     # nested: no version names them
     FS.kinds_of("attribute of a dotted name", "attribute", "value", _DOTTED, ("attribute of a dotted name",), None),
     FS.kinds_of("call of a dotted name", "call", "func", _DOTTED, ("attribute of a dotted name",), None),
+    # removed: the names `async` and `await`, which Python 3.7 reserved
+    *(FS.values(f"{kind}.{name} 'async' or 'await'", kind, name, _RESERVED, VERSIONS[:7]) for kind, name in _NAMED),
 )
 """Its statements' grammar clauses, each with the versions that allow it, every other forbidding it, named as `Check`
 reports them: what a property's value makes available within a statement kind, keyed by its kind's name, a nested
@@ -145,12 +161,16 @@ def define(txn: Any) -> Any:
     Language, Standard = txn.Programs.Python3.Language, txn.Expressions.Framework.Standard
     every = {kind: getattr(txn.Programs.Python3, kind).as_schema() for kind in KINDS}
     terms = {branch.name: branch.schema for branch in txn.Expressions.Python.Python3.Term.as_schema().branches}
-    clauses, specs = FS.grammar_clauses_spec(txn, GRAMMAR_CLAUSES, {**every, **terms}, [VERSIONS])
+    clauses, specs = FS.grammar_clauses_spec(txn, "dialect", GRAMMAR_CLAUSES,
+                                             {**every, "Alias": txn.Programs.Python3.Alias.as_schema(), **terms},
+                                             [VERSIONS])
 
     def version(minor: int) -> Callable[[Any], Any]:
-        kinds = [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
         return lambda _: getattr(_, VERSIONS[minor]).bodies(["org.python"]).revision(
-            lambda r: r.version(f"3.{minor}")).kinds(kinds)
+            lambda r: r.version(f"3.{minor}"))
+
+    kinds = {VERSIONS[minor]: [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
+             for minor in MINORS}
 
     return txn.uid("mbse.Programs.Python3.define/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"dialect": Language, **dict.fromkeys(VERSIONS, Standard), **clauses})
@@ -158,6 +178,8 @@ def define(txn: Any) -> Any:
             lambda _: _.dialect.standards({designation(minor): lambda e, minor=minor: e.standard(
                 getattr(_, VERSIONS[minor])) for minor in MINORS}),
             *(version(minor) for minor in MINORS),
+            # the kinds each version has, each entry flagged by what is true beyond it
+            *FS.editions_spec([VERSIONS], kinds),
             # its statements' grammar clauses, each allowed or forbidden by each version
             *specs,
         ])]))])

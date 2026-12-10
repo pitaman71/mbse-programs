@@ -2,9 +2,9 @@
 
 For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
 `.ts` and `.tsx`, C's `.c`, C++'s `.cpp`), it writes the frame of the transaction its parse gives (`<source>.json`), as the user decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md),
-"The corpora as frames"): a `References.OfFrame`, binding the workspace and the file and assigning the file its
-tree, one nested value, as the whole tree is values ("Stage 3: the whole tree as values"), as
-`Plain.ToPlain(store).Value` writes it; and the text the stored file prints to (`<source>`, its suffix kept). Every
+"The corpora as frames"): a `References.OfFrame`, which is its journal (mbse-schemas' [CAP-318: support for decoupled code](mbse:mbse-basis/docs/capabilities/README.md#CAP-318)),
+its symbols binding the workspace and the file and its changes setting the file's tree, one nested value, as the whole
+tree is values ("Stage 3: the whole tree as values"), as `Plain.ToPlain(store).Value` writes it; and the text the stored file prints to (`<source>`, its suffix kept). Every
 implementation must write the same bytes. The default directory is `conformance/python3` at the repository root.
 
 It also writes, beside each program of `conformance/transpilers/typescript-to-python`, the Python it translates to
