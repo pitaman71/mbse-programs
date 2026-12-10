@@ -15,13 +15,13 @@ takes them as mbse-expressions' C++ dialects have them, ISO/IEC 14882:2017, 2020
   14882:2024`), an `Expressions.Framework.Standard` with its bodies (`org.iso`, `ch.iec`), its number (`14882`), its
   revision's year and its common name (`C++23`), as mbse-expressions' `Cpp` and `Cpp Types` write theirs, and holding
   the statement, declaration, clause and member kinds it has, C's among them by name (`Programs.Cpp.IfStatement`), by
-  membership: each in every edition but those `ONLY` lists, in its editions alone, C++17 flagged `before` and C++23
-  `after` (`Framework.Standards.editions_spec`), so that C++26, which the data does not represent, is guessed to have
-  what C++23 has. And it writes the language's grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or forbidden
-  by each edition, through mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`). Run after `install`,
-  in a transaction of its own; run again, it writes nothing. Its frame binds the language (`dialect`, the symbol it
-  gives the writer), each edition by its common name spelled as an identifier (`Cpp23`), as mbse-expressions' frames
-  do, and each grammar clause by its index (`grammar_clause_0`).
+  membership: each in every edition but those `ONLY` lists, in its editions alone, C++17's entries flagged `before` and
+  C++23's `after` (`Framework.Standards.editions_spec`), so that C++26, which the data does not represent, is guessed to
+  have what C++23 has. And it writes the language's grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or
+  forbidden by each edition, through mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`). Run after
+  `install`, in a transaction of its own; run again, it writes nothing. Its frame binds the language (`dialect`, the
+  symbol it gives the writer), each edition by its common name spelled as an identifier (`Cpp23`), as mbse-expressions'
+  frames do, and each grammar clause by its index (`grammar_clause_0`).
 - `prepare(store)` runs, each in a transaction of its own, the installs mbse-expressions' `Cpp` defines its domains
   with (`ISO/IEC 11404` and `IEEE 754`), mbse-expressions' `define`s for `Cpp`, `Cpp Types` and `C Preprocessor`
   (whose C++ editions record the directive kinds each has), then `install` and `define`; it gives the store back.
@@ -214,9 +214,11 @@ def define(txn: Any) -> Any:
     clauses, specs = FS.grammar_clauses_spec(txn, "dialect", GRAMMAR_CLAUSES, schemas, editions)
 
     def edition(name: str) -> Callable[[Any], Any]:
-        kinds = [schema for kind, schema in every.items() if name in ONLY.get(kind, (name,))]
         return lambda _: getattr(_, _symbol(name)).bodies(["org.iso", "ch.iec"]).number("14882").revision(
-            lambda r: r.year(EDITIONS[name][1])).names([name]).kinds(kinds)
+            lambda r: r.year(EDITIONS[name][1])).names([name])
+
+    kinds = {_symbol(name): [schema for kind, schema in every.items() if name in ONLY.get(kind, (name,))]
+             for name in EDITIONS}
 
     return txn.uid("mbse.Programs.Cpp.define/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"dialect": Language, **{_symbol(name): Standard for name in EDITIONS}, **clauses})
@@ -224,8 +226,8 @@ def define(txn: Any) -> Any:
             lambda _: _.dialect.standards({designation: lambda e, name=name: e.standard(getattr(_, _symbol(name)))
                                            for name, (designation, _year) in EDITIONS.items()}),
             *(edition(name) for name in EDITIONS),
-            # its oldest edition flagged `before`, its newest `after`
-            *FS.editions_spec(editions),
+            # the kinds each edition has, each entry flagged by what is true beyond it
+            *FS.editions_spec(editions, kinds),
             *specs,
         ])]))])
 

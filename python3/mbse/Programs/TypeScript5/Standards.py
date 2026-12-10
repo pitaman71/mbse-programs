@@ -14,13 +14,13 @@ version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md)):
   relations link. Run after `Programs.TypeScript5`'s install, in a transaction of its own; run again, it writes nothing.
 - `define` writes the singleton `Programs.TypeScript5` covering TypeScript 5.0 to 5.9, each by its published name
   (`TypeScript 5.9`), an `Expressions.Framework.Standard` with its body (`com.microsoft`) and its version, and holding
-  the statement, clause and member kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`), 5.0
-  flagged `before` and 5.9 `after` (`Framework.Standards.editions_spec`), so that TypeScript 5.10, which the data does
-  not represent, is guessed to have what 5.9 has; and owning its grammar clauses by name (`GRAMMAR_CLAUSES`), each
-  allowed or forbidden by each version, written by mbse-expressions' writer
+  the statement, clause and member kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`), 5.0's
+  entries flagged `before` and 5.9's `after` (`Framework.Standards.editions_spec`), so that TypeScript 5.10, which the
+  data does not represent, is guessed to have what 5.9 has; and owning its grammar clauses by name (`GRAMMAR_CLAUSES`),
+  each allowed or forbidden by each version, written by mbse-expressions' writer
   (`Framework.Standards.grammar_clauses_spec`). Run after `install`, in a transaction of its own; run again, it writes
-  nothing. Its frame binds the language (`dialect`, the symbol it gives the writer), each version by its name spelled
-  as an identifier (`TypeScript_5_9`) and each grammar clause by its index (`grammar_clause_0`).
+  nothing. Its frame binds the language (`dialect`, the symbol it gives the writer), each version by its name spelled as
+  an identifier (`TypeScript_5_9`) and each grammar clause by its index (`grammar_clause_0`).
 - `prepare(store)` runs, each in a transaction of its own, mbse-expressions' `define`s for `TypeScript5`, `TypeScript
   Types` and `TypeScript Patterns` (which record the expression, type and pattern kinds each version has, and their
   terms' grammar clauses, and which `TypeScript5.store()` does not run), then `install` and `define`; it gives the
@@ -141,9 +141,11 @@ def define(txn: Any) -> Any:
     clauses, specs = FS.grammar_clauses_spec(txn, "dialect", GRAMMAR_CLAUSES, {**every, **parts, **terms}, [VERSIONS])
 
     def version(minor: int) -> Callable[[Any], Any]:
-        kinds = [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
         return lambda _: getattr(_, VERSIONS[minor]).bodies(["com.microsoft"]).revision(
-            lambda r: r.version(f"5.{minor}")).kinds(kinds)
+            lambda r: r.version(f"5.{minor}"))
+
+    kinds = {VERSIONS[minor]: [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
+             for minor in MINORS}
 
     return txn.uid("mbse.Programs.TypeScript5.define/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"dialect": Language, **dict.fromkeys(VERSIONS, Standard), **clauses})
@@ -151,8 +153,8 @@ def define(txn: Any) -> Any:
             lambda _: _.dialect.standards({designation(minor): lambda e, minor=minor: e.standard(
                 getattr(_, VERSIONS[minor])) for minor in MINORS}),
             *(version(minor) for minor in MINORS),
-            # its oldest version flagged `before`, its newest `after`
-            *FS.editions_spec([VERSIONS]),
+            # the kinds each version has, each entry flagged by what is true beyond it
+            *FS.editions_spec([VERSIONS], kinds),
             # its statements' and parts' grammar clauses, each allowed or forbidden by each version
             *specs,
         ])]))])

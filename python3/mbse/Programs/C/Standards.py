@@ -15,13 +15,13 @@ them as mbse-expressions records its dialects' (mbse-basis [CAP-268: standards a
   an `Expressions.Framework.Standard` with its bodies (`org.iso`, `ch.iec`), its number (`9899`), its revision's year
   and its common name (`C23`), as mbse-expressions' `C`, `C Types` and `C Preprocessor` write theirs, and holding the
   statement, declaration and member kinds it has (`Expressions.Framework.HasStandard`), by membership: each in every
-  edition but those `ONLY` lists, in its editions alone, C11 flagged `before` and C23 `after`
-  (`Framework.Standards.editions_spec`), so that an edition the data does not represent, C2y, is guessed to have
-  what its nearest neighbour has. And it writes the language's grammar clauses by name (`GRAMMAR_CLAUSES`), each
-  allowed or forbidden by each edition, through mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`).
-  Run after `install`, in a transaction of its own; run again, it writes nothing. Its frame binds the language
-  (`dialect`, the symbol it gives the writer), each edition by its common name (`C23`) and each grammar clause by its
-  index (`grammar_clause_0`).
+  edition but those `ONLY` lists, in its editions alone, C11's entries flagged `before` and C23's `after`
+  (`Framework.Standards.editions_spec`), so that an edition the data does not represent, C2y, is guessed to have what
+  its nearest neighbour has. And it writes the language's grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or
+  forbidden by each edition, through mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`). Run after
+  `install`, in a transaction of its own; run again, it writes nothing. Its frame binds the language (`dialect`, the
+  symbol it gives the writer), each edition by its common name (`C23`) and each grammar clause by its index
+  (`grammar_clause_0`).
 - `prepare(store)` runs, each in a transaction of its own, the installs mbse-expressions' `C` defines its domains with
   (`ISO/IEC 11404` and `IEEE 754`, which `C.INSTALLS` does not hold), mbse-expressions' `define`s for `C`, `C Types`
   and `C Preprocessor` (which record the expression, type and directive kinds each edition has and their grammar
@@ -222,9 +222,11 @@ def define(txn: Any) -> Any:
     clauses, specs = FS.grammar_clauses_spec(txn, "dialect", GRAMMAR_CLAUSES, schemas, editions)
 
     def edition(name: str) -> Callable[[Any], Any]:
-        kinds = [schema for kind, schema in every.items() if name in ONLY.get(kind, (name,))]
         return lambda _: getattr(_, name).bodies(["org.iso", "ch.iec"]).number("9899").revision(
-            lambda r: r.year(EDITIONS[name][1])).names([name]).kinds(kinds)
+            lambda r: r.year(EDITIONS[name][1])).names([name])
+
+    kinds = {name: [schema for kind, schema in every.items() if name in ONLY.get(kind, (name,))]
+             for name in EDITIONS}
 
     return txn.uid("mbse.Programs.C.define/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"dialect": Language, **{name: Standard for name in EDITIONS}, **clauses})
@@ -232,8 +234,8 @@ def define(txn: Any) -> Any:
             lambda _: _.dialect.standards({designation: lambda e, name=name: e.standard(getattr(_, name))
                                            for name, (designation, _year) in EDITIONS.items()}),
             *(edition(name) for name in EDITIONS),
-            # its oldest edition flagged `before`, its newest `after`
-            *FS.editions_spec(editions),
+            # the kinds each edition has, each entry flagged by what is true beyond it
+            *FS.editions_spec(editions, kinds),
             *specs,
         ])]))])
 

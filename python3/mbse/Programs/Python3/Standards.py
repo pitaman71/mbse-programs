@@ -14,15 +14,15 @@ annotation which is hacky anyway"):
   `Expressions.Framework.Covers`, and `grammar_clauses`, through `Expressions.Framework.Specifies`, and adds it to the
   framework's union of dialects, `Expressions.Framework.Dialect`, as the branch `programs_python3`, which both relations
   link. Run after `Programs.Python3`'s install, in a transaction of its own; run again, it writes nothing.
-- `define` writes the singleton `Programs.Python3` covering Python 3.0 to 3.15, each by its published name
-  (`Python 3.12`), an `Expressions.Framework.Standard` with its body (`org.python`) and its version, and holding the
-  statement and clause kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`), 3.0 flagged `before`
-  and 3.15 `after` (`Framework.Standards.editions_spec`), so that Python 3.16, which the data does not represent, is
+- `define` writes the singleton `Programs.Python3` covering Python 3.0 to 3.15, each by its published name (`Python
+  3.12`), an `Expressions.Framework.Standard` with its body (`org.python`) and its version, and holding the statement
+  and clause kinds it has (`Expressions.Framework.HasStandard`), by membership (`ONLY`), 3.0's entries flagged `before`
+  and 3.15's `after` (`Framework.Standards.editions_spec`), so that Python 3.16, which the data does not represent, is
   guessed to have what 3.15 has; and owning its grammar clauses by name (`GRAMMAR_CLAUSES`), each allowed or forbidden
   by each version, written by mbse-expressions' writer (`Framework.Standards.grammar_clauses_spec`). Run after
   `install`, in a transaction of its own; run again, it writes nothing. Its frame binds the language (`dialect`, the
-  symbol it gives the writer), each version by its name spelled as an identifier (`Python_3_12`) and each grammar
-  clause by its index (`grammar_clause_0`).
+  symbol it gives the writer), each version by its name spelled as an identifier (`Python_3_12`) and each grammar clause
+  by its index (`grammar_clause_0`).
 - `prepare(store)` runs, each in a transaction of its own, mbse-expressions' `define`s for `Python3`, `Python Types`
   and `Python Patterns` (which record the expression, type and pattern kinds each version has, and their terms'
   grammar clauses, and which `Python3.store()` does not run), then `install` and `define`; it gives the store back.
@@ -166,9 +166,11 @@ def define(txn: Any) -> Any:
                                              [VERSIONS])
 
     def version(minor: int) -> Callable[[Any], Any]:
-        kinds = [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
         return lambda _: getattr(_, VERSIONS[minor]).bodies(["org.python"]).revision(
-            lambda r: r.version(f"3.{minor}")).kinds(kinds)
+            lambda r: r.version(f"3.{minor}"))
+
+    kinds = {VERSIONS[minor]: [schema for kind, schema in every.items() if VERSIONS[minor] in ONLY.get(kind, VERSIONS)]
+             for minor in MINORS}
 
     return txn.uid("mbse.Programs.Python3.define/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"dialect": Language, **dict.fromkeys(VERSIONS, Standard), **clauses})
@@ -176,8 +178,8 @@ def define(txn: Any) -> Any:
             lambda _: _.dialect.standards({designation(minor): lambda e, minor=minor: e.standard(
                 getattr(_, VERSIONS[minor])) for minor in MINORS}),
             *(version(minor) for minor in MINORS),
-            # its oldest version flagged `before`, its newest `after`
-            *FS.editions_spec([VERSIONS]),
+            # the kinds each version has, each entry flagged by what is true beyond it
+            *FS.editions_spec([VERSIONS], kinds),
             # its statements' grammar clauses, each allowed or forbidden by each version
             *specs,
         ])]))])
