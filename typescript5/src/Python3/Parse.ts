@@ -45,8 +45,9 @@
  * - **A literal's value** is what CPython reads its spelling as (`ast.literal_eval` of the literal alone): a string's or
  *   bytes' value, an int's, a float's; a complex number a `constant` with its `complex`; `None` and `...` `constant`s.
  *   Each keeps its spelling, as `Text.FromText` writes it. TypeScript, which cannot run CPython, reads the spelling by
- *   Python's lexical rules (`evaluated`), a `\N{...}` escape's name by mbse-expressions' model of Python's, its `Python3`
- *   simplifier reading the escape in an f-string's text; what CPython refuses, it refuses.
+ *   Python's lexical rules (`evaluated`); what CPython refuses, it refuses. A string holding a `\N{...}` escape is kept
+ *   as invalid syntax, an `error` term: the names Python reads are mbse-expressions', which reads them only within a
+ *   simplification in a store (a gap reported to it).
  * - **Positions**: each statement's, clause's and error's line is written as its `line`; an expression has none.
  *
  * Invalid syntax is kept, never raised, as the user decided (2026-11-17: a statement-level `Programs.Framework.Error`,
@@ -73,7 +74,7 @@
  */
 
 import { Terms as FT } from "@mbse/expressions/Framework";
-import { Expressions as P, Simplifiers } from "@mbse/expressions/Python/Python3";
+import { Expressions as P } from "@mbse/expressions/Python/Python3";
 import type { Node as TS } from "web-tree-sitter";
 
 import { ParseError } from "../Framework/Errors.js";
@@ -94,7 +95,12 @@ const DEPTH: Record<string, number> = { "(": 1, "[": 1, "{": 1, ")": -1, "]": -1
 const LANGUAGE = "Programs.Python3";
 
 /** A construct the converter cannot hold, which it keeps as invalid syntax: an `Error` or an `error` term. */
-class Invalid extends Error {}
+class Invalid extends Error {
+  /** Where tree-sitter found nothing invalid, only an `Invalid` is kept, as Python's `except _Invalid` keeps it: what a
+   * converter throws is read as one, and anything else, a fault of the converter's, has no `kept` and throws
+   * (`TypeError`) rather than be kept *(TypeScript's catch takes no type)*. */
+  kept(): void {}
+}
 
 /** The children of `ts`, as tree-sitter lists them. */
 const all = (ts: TS): TS[] => ts.children;
@@ -306,28 +312,15 @@ function escaped(body: string, bytes: boolean): string {
       out += String.fromCodePoint(parseInt(hex, 16));
       i += 2 + HEX[code]!;
     } else if (code === "N" && !bytes) {
-      const end = body.indexOf("}", i);
-      if (body[i + 2] !== "{" || end < 0) throw new Invalid(body); // a malformed \N character escape
-      out += named(body.slice(i, end + 1));
-      i = end + 1;
+      // a named character: mbse-expressions holds the names Python reads, but gives no reading of them outside a
+      // simplification in a store (a gap reported to it), so it is kept as invalid syntax until it does
+      throw new Invalid(body);
     } else { // not an escape: kept as written
       out += char;
       i += 1;
     }
   }
   return out;
-}
-
-/** The character a `\N{name}` escape names, as mbse-expressions' `Python3` simplifier reads the escape in an f-string's
- * text: a name or an alias of Unicode's, its case ignored; `Invalid` where CPython knows no such name. */
-function named(escape: string): string {
-  let value: unknown;
-  try {
-    value = Simplifiers.OfAny(P.joinedstr([escape])).evaluate();
-  } catch {
-    throw new Invalid(escape); // unknown Unicode character name
-  }
-  return value as string;
 }
 
 // --- Terms: the writers of the dialects' terms ---
@@ -608,7 +601,7 @@ class Converter {
       const made = this.convert(ts);
       if (!(ts.hasError && this.unconsumed(ts))) return made;
     } catch (thrown) {
-      if (!(ts.hasError || thrown instanceof Invalid)) throw thrown; // what tree-sitter recovered, shaped as no grammar rule is
+      if (!ts.hasError) (thrown as Invalid).kept(); // what tree-sitter recovered, shaped as no grammar rule is, else Invalid
     }
     const made = this.new_(ts, "Error").set({ text: this.written(ts) });
     return made.hold("body", this.recovered(ts));
@@ -1032,7 +1025,7 @@ class Converter {
     try {
       made = method(this, ts);
     } catch (thrown) {
-      if (!(ts.hasError || thrown instanceof Invalid)) throw thrown;
+      if (!ts.hasError) (thrown as Invalid).kept();
       return this.invalid(ts);
     }
     return ts.hasError && this.unconsumed(ts) ? this.invalid(ts) : made;

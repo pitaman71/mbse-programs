@@ -11,7 +11,7 @@ mbse-schemas is tested in mbse-schemas.
 ## Running
 
 ```sh
-npm test                      # type-check, then every notebook under tests/ and tutorials/
+npm test                      # type-check, then every notebook under tests/ but those set aside
 npm run coverage              # fails below 100% statements, branches, functions or lines
 npm run conformance           # regenerate ../conformance/typescript5
 ```
@@ -42,8 +42,17 @@ npm run conformance           # regenerate ../conformance/typescript5
 | `20_VerilogPrint.ipynb` | VLGPRT | 25 | as in Python |
 | `21_VerilogDefinitions.ipynb` | VLGDEF | 20 | as in Python |
 | `22_VerilogBridge.ipynb` | BRV | 7 | as in Python, reading through the Python implementation |
+| `21_Python3Print.ipynb` | P3PRT | 7 | as in Python, its terms written with the `Python3` dialect's constructors where Python reads them with `Text.FromText`, and without the check of what is printed against CPython's `ast` |
+| `40_Python3Parse.ipynb` | P3PRS | 14 | as in Python, literals' values read from their spellings by Python's rules; a `\N{...}` escape kept as invalid syntax, an `error` term (`docs/EQUIVALENCE.md`, Blocked on a sibling); P3PRS-14 without the check against CPython's `ast` |
+| `41_Python3Definitions.ipynb` | P3DEF | 9 | as in Python, anchors compared by `equals` and keyed by their text |
+| `42_Python3Check.ipynb` | P3CHK | 10 | as in Python, a version given as `[3, 12]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
+| `43_Framework.ipynb` | FRM | 4 | as in Python, entities and scopes shown with `toString` |
+| `44_Python3Conformance.ipynb` | P3CONF | 3 | as in Python, the writer writing Python's corpus alone until the port's stages 3 and 4; P3CONF-03 without the check against CPython's `ast` |
 
-Total: 224 cases, with the same IDs in the same order in both implementations.
+Total: 271 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
+while the port brings each language over, as in Python: `run-notebooks.ts` skips them (`SET_ASIDE`), `tsconfig.json`
+and `c8` leave out their code. The port's suites of stages 3 and 4 (TS5*, TRN, C*, X*) are Python's alone until this
+implementation reaches them.
 
 ---
 
