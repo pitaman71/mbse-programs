@@ -21,5 +21,17 @@
   "include": [
     "src/**/*.ts",
     "tests/**/*.ts"
+  ],
+  // The port (docs/proposals/port/README.md) brings the languages over one stage at a time: 0.3's languages, bridges,
+  // transpiler and node machinery are set aside, as python3/pyproject.toml sets them aside, each restored with its stage.
+  "exclude": [
+    "src/Bridges",
+    "src/Ccpp",
+    "src/Python",
+    "src/Transpilers",
+    "src/TypeScript",
+    "src/Verilog",
+    "src/Framework/Syntax.ts",
+    "src/Conformance/write.ts"
   ]
 }

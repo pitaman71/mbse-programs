@@ -151,7 +151,9 @@ export class Scope {
 }
 
 /** What a set of trees declares: the global scope, every entity, and for each syntax node the entity it declares and
- * the scope it is in. */
+ * the scope it is in. A node is found by its `key`: its identity, for a syntax node held in memory; a language whose
+ * nodes are places in a store, which a program holds as values (Python3's `Definitions.Anchor`), keys them by value,
+ * overriding it *(agent)*. */
 export class Program {
   readonly macros = new Scope("macros", null, null);
   private readonly all: Entity[] = [];
@@ -159,6 +161,11 @@ export class Program {
   private readonly scopes = new Map<unknown, Scope>();
 
   constructor(readonly root: Scope) {}
+
+  /** What finds `node` in the program's maps: its identity. */
+  key(node: unknown): unknown {
+    return node;
+  }
 
   /** Records a new entity. */
   add(entity: Entity): Entity {
@@ -168,12 +175,13 @@ export class Program {
 
   /** Records that `node` declares `entity`. */
   declares(node: unknown, entity: Entity): void {
-    this.declared.set(node, entity);
+    this.declared.set(this.key(node), entity);
   }
 
   /** Records that `node` is in `scope`. */
   located(node: unknown, scope: Scope): void {
-    if (!this.scopes.has(node)) this.scopes.set(node, scope);
+    const key = this.key(node);
+    if (!this.scopes.has(key)) this.scopes.set(key, scope);
   }
 
   /** Every entity, in the order the program first declares them. */
@@ -183,12 +191,12 @@ export class Program {
 
   /** The entity `node` declares or defines; null if it declares none. */
   entity_of(node: unknown): Entity | null {
-    return this.declared.get(node) ?? null;
+    return this.declared.get(this.key(node)) ?? null;
   }
 
   /** The innermost scope `node` is in; null for a syntax node outside the program's trees. */
   scope_of(node: unknown): Scope | null {
-    return this.scopes.get(node) ?? null;
+    return this.scopes.get(this.key(node)) ?? null;
   }
 
   /** The entities a name written as text names, such as 'std::vector' or '::main', where `at` is (by default, in the
