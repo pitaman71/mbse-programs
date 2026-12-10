@@ -31,7 +31,6 @@
     "src/Transpilers",
     "src/TypeScript",
     "src/Verilog",
-    "src/Framework/Syntax.ts",
-    "src/Conformance/write.ts"
+    "src/Framework/Syntax.ts"
   ]
 }
