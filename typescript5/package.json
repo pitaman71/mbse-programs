@@ -28,6 +28,8 @@
     "./Ccpp/*": "./src/Ccpp/*.ts",
     "./Python": "./src/Python/index.ts",
     "./Python/*": "./src/Python/*.ts",
+    "./Python3": "./src/Python3/index.ts",
+    "./Python3/*": "./src/Python3/*.ts",
     "./TypeScript": "./src/TypeScript/index.ts",
     "./TypeScript/*": "./src/TypeScript/*.ts",
     "./Verilog": "./src/Verilog/index.ts",
