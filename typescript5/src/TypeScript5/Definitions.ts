@@ -306,7 +306,7 @@ function _branch(value: any): [string, any] {
 
 /** Whether a property's value is a statement, a clause, a member or an error, or a list of them. */
 function _statements(value: any): boolean {
-  if (value instanceof Objects.Listed) value = value.values[0]; // none, for an empty one
+  if (value instanceof Objects.Listed) value = value.values[0]; // a list is written only where it holds some
   return value?.as_schema !== undefined && !Terms.isTerm(value) && _STATEMENTS.has(_branch(value)[1].as_schema().name);
 }
 
