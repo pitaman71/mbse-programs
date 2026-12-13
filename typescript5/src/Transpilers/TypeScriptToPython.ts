@@ -912,9 +912,10 @@ class _Translator {
         prefix.push(new _Statement("Expr", { value: P.call(init, P.starred(P.name("args"))) }));
       }
       const arguments_ = _record({ args: [P.arg("self")], vararg: derived ? P.arg("args") : null });
-      const body = [...prefix, ...fields];
+      // without a constructor, the class has fields to assign, so the body is never empty, where Python's has
+      // `or [Pass]`
       return new _Statement("FunctionDef", { name: "__init__", args: new P.Helper("arguments", arguments_),
-        body: body.length > 0 ? body : [new _Statement("Pass")] });
+        body: [...prefix, ...fields] });
     }
     const value: _Node = member.get("value");
     const properties: _Statement[] = []; // `constructor(private x)` assigns `self.x = x`
