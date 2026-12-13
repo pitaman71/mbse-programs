@@ -47,12 +47,18 @@ npm run conformance           # regenerate ../conformance/typescript5
 | `41_Python3Definitions.ipynb` | P3DEF | 9 | as in Python, anchors compared by `equals` and keyed by their text |
 | `42_Python3Check.ipynb` | P3CHK | 10 | as in Python, a version given as `[3, 12]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
 | `43_Framework.ipynb` | FRM | 4 | as in Python, entities and scopes shown with `toString` |
-| `44_Python3Conformance.ipynb` | P3CONF | 3 | as in Python, the writer writing Python's corpus alone until the port's stages 3 and 4; P3CONF-03 without the check against CPython's `ast` |
+| `44_Python3Conformance.ipynb` | P3CONF | 3 | as in Python, the writer writing Python's and TypeScript's corpora until the port's stage 4; P3CONF-03 without the check against CPython's `ast` |
+| `45_TypeScript5Parse.ipynb` | TS5PRS | 14 | as in Python, through web-tree-sitter; TS5PRS-12's positions are converted from UTF-16 units, and TS5PRS-14 reads a regular expression's group name by mbse-expressions' `isIdentifier` |
+| `46_TypeScript5Print.ipynb` | TS5PRT | 9 | as in Python |
+| `47_TypeScript5Definitions.ipynb` | TS5DEF | 10 | as in Python, anchors compared by `equals` and keyed by their text |
+| `48_TypeScript5Check.ipynb` | TS5CHK | 11 | as in Python, a version given as `[5, 9]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
+| `49_TypeScript5Conformance.ipynb` | TS5CONF | 2 | as in Python, from this side |
+| `50_TypeScriptToPython.ipynb` | TRN | 8 | as in Python, but TRN-01 runs the TypeScript programs themselves in Node, and compares what they print with the `.out` beside them; Python literals the transpiler writes are read by Python's lexical rules (`Python3.Parse.evaluated`) |
 
-Total: 271 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
+Total: 325 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
 while the port brings each language over, as in Python: `run-notebooks.ts` skips them (`SET_ASIDE`), `tsconfig.json`
-and `c8` leave out their code. The port's suites of stages 3 and 4 (TS5*, TRN, C*, X*) are Python's alone until this
-implementation reaches them.
+and `c8` leave out their code. The port's suites of stage 4 (C*, X*) are Python's alone until this implementation
+reaches them.
 
 ---
 
