@@ -83,11 +83,7 @@
  */
 
 import { Objects, Standards as ExpressionStandards, Terms } from "@mbse/expressions/Framework";
-import { Expressions as TypeScriptExpressions } from "@mbse/expressions/TypeScript/TypeScript5";
-// TEMPORARY-GAP: mbse-expressions 0.18.0 does not export TypeScript5's `Nodes`; 0.18.1 will, and then this is
-// `import { Expressions as TypeScriptExpressions, Nodes } from "@mbse/expressions/TypeScript/TypeScript5";`, as Python
-// imports it.
-import * as Nodes from "../../../../mbse-expressions/typescript5/src/TypeScript/TypeScript5/Nodes.js";
+import { Expressions as TypeScriptExpressions, Nodes } from "@mbse/expressions/TypeScript/TypeScript5";
 import { Errors, Repr, Schemas as SchemaKinds } from "@mbse/schemas/Framework";
 
 import { WORKSPACE } from "../Framework/Model.js";

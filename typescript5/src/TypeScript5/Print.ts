@@ -68,10 +68,7 @@ import { Repr } from "@mbse/schemas/Framework";
 import { WORKSPACE } from "../Framework/Model.js";
 import { LANGUAGE } from "./Statements.js";
 
-const { ASSIGN, SEQUENCE } = Text;
-// TEMPORARY-GAP: mbse-expressions' TypeScript5 Text does not export MEMBER and UNARY, which Python's Text does; a
-// stand-in with Text's values until it does
-const MEMBER = 18, UNARY = 15; // TEMPORARY-GAP
+const { ASSIGN, MEMBER, SEQUENCE, UNARY } = Text;
 
 const _INDENT = "    ";
 /** The terms whose statements this printer writes: a function's and an arrow's `block`, a class's `classBody`. */
