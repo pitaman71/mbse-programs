@@ -6,7 +6,7 @@
  * [FEA-008: expressive program models](../../../mbse-basis/docs/features/FEA-008.md).
  *
  * The framework is `@mbse/programs/Framework`, and the languages are modules beside it: `@mbse/programs/Python3` for
- * Python 3 (the port's). The port brings the languages over one stage at a time
+ * Python 3 and `@mbse/programs/TypeScript5` for TypeScript 5 (the port's). The port brings the languages over one stage at a time
  * ([Porting to the stabilized mbse-schemas and mbse-expressions](../../docs/proposals/port/README.md)): 0.3's
  * `@mbse/programs/Ccpp`, `@mbse/programs/Python`, `@mbse/programs/TypeScript` and `@mbse/programs/Verilog`,
  * `@mbse/programs/Transpilers` and `@mbse/programs/Bridges` are set aside, each restored with its stage, and are
@@ -17,3 +17,4 @@
 
 export * as Framework from "./Framework/index.js";
 export * as Python3 from "./Python3/index.js";
+export * as TypeScript5 from "./TypeScript5/index.js";
