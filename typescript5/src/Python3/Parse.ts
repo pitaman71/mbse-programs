@@ -266,7 +266,7 @@ const HEX: Record<string, number> = { x: 2, u: 4, U: 8 };
 /** The value CPython reads the literal `text` as (`ast.literal_eval` of it alone): an int (`bigint`), a float
  * (`number`), an `Imaginary`, a str, bytes (`Uint8Array`), a bool, or `None` (`null`); throws `Invalid` where CPython
  * refuses it. */
-function evaluated(text: string): unknown {
+export function evaluated(text: string): unknown {
   if (text === "True" || text === "False") return text === "True";
   if (text === "None") return null;
   if (INTEGER.test(text)) return BigInt(text.replaceAll("_", ""));
