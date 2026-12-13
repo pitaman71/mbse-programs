@@ -482,8 +482,11 @@ class _Reader:
         return True
 
     def text(self, start: int) -> str:
-        """The text from `start` to here, which spells no surrogate apart: an escape's."""
-        return "".join(map(chr, self.units[start:self.i]))
+        """The text from `start` to here, which spells no surrogate apart: an escape's, a group's name among it, whose
+        character beyond the Basic Multilingual Plane, read in code units, is one character, as `raw` decodes it."""
+        if self.unicode:
+            return "".join(map(chr, self.units[start:self.i]))
+        return b"".join(u.to_bytes(2, "little") for u in self.units[start:self.i]).decode("utf-16-le", "surrogatepass")
 
     def backreference(self, start: int) -> _Read | None:
         """A decimal escape, a backreference to the group it numbers, or without the `u` and `v` modes, where the

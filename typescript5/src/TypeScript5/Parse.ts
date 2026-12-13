@@ -1230,13 +1230,19 @@ class Converter {
 
   switch_statement(ts: TS): Node {
     const cases: Node[] = [];
+    let start = 0; // where the last case begins
     for (const case_ of this.require(ts, "body").children.filter((c) => c.isNamed)) {
       if (case_.type === "comment") { // after a case, which tree-sitter-typescript ends where its last statement does
-        if (cases.length > 0) {
-          cases.at(-1)!.consequent = [...(cases.at(-1)!.consequent ?? []), this.comment(case_, case_.previousSibling)];
+        if (cases.length > 0 && cases.at(-1)!.branch === "error") { // invalid syntax: its text runs on to the
+          // comment, among its statements *(agent)*
+          cases.at(-1)!.text = this.written_between(start, case_.endIndex);
+          cases.at(-1)!.body = [...cases.at(-1)!.body, this.comment(case_, case_.previousSibling)];
+        } else if (cases.length > 0) {
+          cases.at(-1)!.consequent = [...cases.at(-1)!.consequent, this.comment(case_, case_.previousSibling)];
         }
         continue;
       }
+      start = case_.startIndex;
       cases.push(this.guarded(case_, (c) => this.switch_case(c)));
     }
     return new Node("switchstatement", { discriminant: this.condition(this.require(ts, "value")), cases });
@@ -1363,6 +1369,7 @@ class Converter {
    * theirs), modify it. */
   members(body: TS): Node[] {
     const pending: Node[] = [];
+    const first: TS[] = []; // where the pending decorators begin
     const modifiers = new Map<number, TS[]>(); // by the member they modify
     let held: TS[] = [];
     const nodes = body.children.filter((c) => !EXTRAS.has(c.type));
@@ -1381,23 +1388,32 @@ class Converter {
 
     const member = (ts: TS): any => {
       if (ts.type === "decorator") {
+        if (first.length === 0) first.push(ts);
         pending.push(this.decorator(ts));
         return null;
       }
       if ([...modifiers.values()].some((m) => m.some((c) => c.id === ts.id))) { // a modifier, its decorators the
         // member's
-        pending.push(...this.fields(ts, "decorator").map((d) => this.decorator(d)));
+        const decorators = this.fields(ts, "decorator");
+        if (first.length === 0) first.push(...decorators.slice(0, 1));
+        pending.push(...decorators.map((d) => this.decorator(d)));
         return null;
       }
-      const made = this.member(ts);
+      let made = this.member(ts);
       for (const modifier of modifiers.get(ts.id) ?? []) {
         if (!none(made.line)) made.line = BigInt(this.origin.line(this.at(modifiers.get(ts.id)![0]!))); // where its
         // first modifier is
         if (this.text(item(this.kids(modifier), -1)) === "static") made.static = true;
         else made.methodKind = this.text(item(this.kids(modifier), -1));
       }
-      if (pending.length > 0) made.decorators = [...pending, ...(made.decorators ?? [])];
+      if (pending.length > 0 && none(made.decorators)) { // an index signature, which holds no decorators: invalid
+        // syntax, as written from its first decorator *(agent)*
+        made = this.new_(first[0]!, "error", { text: this.written_between(first[0]!.startIndex, ts.endIndex) });
+      } else if (pending.length > 0) {
+        made.decorators = [...pending, ...made.decorators];
+      }
       pending.length = 0;
+      first.length = 0;
       return made;
     };
 

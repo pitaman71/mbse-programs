@@ -502,7 +502,8 @@ class Reader {
     return true;
   }
 
-  /** The text from `start` to here, which spells no surrogate apart: an escape's. */
+  /** The text from `start` to here, which spells no surrogate apart: an escape's, a group's name among it, whose
+   * character beyond the Basic Multilingual Plane, read in code units, is one character, as `raw` decodes it. */
   text(start: number): string {
     return this.units.slice(start, this.i).map((cp) => String.fromCodePoint(cp)).join("");
   }
