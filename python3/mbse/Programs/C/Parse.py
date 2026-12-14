@@ -469,7 +469,7 @@ def _prepare(text: str, root: _TS, source: _Source) -> tuple[str, _Prepared]:
 
     def named(start: int, end: int) -> None:
         for p in range(start, end):
-            chars[p] = "\n" if text[p] == "\n" else "_"
+            chars[p] = "_"  # one name, though it spans lines: lines are counted in the text as written
 
     def respell(start: int, word: str, spelled: str) -> None:
         chars[start:start + len(word)] = list(spelled.ljust(len(word)))
@@ -637,8 +637,7 @@ def _gnu(tokens: list[tuple[int, int, str]], braces: list[str], i: int, found: _
 
 def _directive_name(line: str) -> str:
     """A directive's name, the word after its `#`: `` for the null directive."""
-    match = re.match(r"(?:#|%:)[ \t]*(\w*)", line)
-    return match.group(1) if match is not None else ""
+    return cast(re.Match[str], re.match(r"(?:#|%:)[ \t]*(\w*)", line)).group(1)  # a directive's line starts with one
 
 
 # --- Literals ---
@@ -701,7 +700,7 @@ def _number(text: str) -> _Node:
     C rejects: an octal one with a digit 8 or 9, or a suffix C has not."""
     floating = _FLOATING.fullmatch(text)
     integer = _INTEGER.fullmatch(text)
-    if integer is not None and (floating is None or not integer.group(2) or SUFFIXES[int].fullmatch(integer.group(2))):
+    if integer is not None:  # an integer's spelling is no floating literal's: no suffix holds a `.` or an exponent's digits
         digits, suffix = integer.group(1).replace("'", ""), integer.group(2)
         base = {"0x": 16, "0X": 16, "0b": 2, "0B": 2}.get(digits[:2], 8 if digits.startswith("0") else 10)
         if not SUFFIXES[int].fullmatch(suffix):
