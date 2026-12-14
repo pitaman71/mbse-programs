@@ -277,7 +277,7 @@ def _branch(value: Any) -> tuple[str, Any]:
 def _statements(value: Any) -> bool:
     """Whether a property's value is a statement, a clause, a member or an error, or a list of them."""
     if isinstance(value, Objects.Listed):
-        value = value.values[0] if value.values else None
+        value = value.values[0]  # a list is written only where it holds some
     return hasattr(value, "as_schema") and not Terms.is_term(value) and (
         _branch(value)[1].as_schema().name in _STATEMENTS)
 

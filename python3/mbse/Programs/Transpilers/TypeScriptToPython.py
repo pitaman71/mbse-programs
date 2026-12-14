@@ -816,7 +816,7 @@ class _Translator:
                 prefix.append(_Statement("Expr", value=P.call(init, P.starred(P.name("args")))))
             arguments = _record({"args": [P.arg("self")], "vararg": P.arg("args") if derived else None})
             return _Statement("FunctionDef", name="__init__", args=P.Helper("arguments", arguments),
-                              body=prefix + fields or [_Statement("Pass")])
+                              body=prefix + fields)  # without a constructor, the class has fields to assign
         value = member["value"]
         properties: list[_Statement] = []  # `constructor(private x)` assigns `self.x = x`
         for param in value.items("params"):

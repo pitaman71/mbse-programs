@@ -1,7 +1,8 @@
 /**
  * Writes this implementation's conformance files: `npm run conformance [directory]`.
  *
- * For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`), it writes the
+ * For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
+ * `.ts` and `.tsx`), it writes the
  * frame of the transaction its parse gives (`<source>.json`), as the user decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../docs/proposals/port/README.md),
  * "The corpora as frames"): a `References.OfFrame`, which is its journal (mbse-schemas' [CAP-318: support for decoupled code](mbse:mbse-basis/docs/capabilities/README.md#CAP-318)),
  * its symbols binding the workspace and the file and its changes setting the file's tree, one nested value, as the whole
@@ -9,10 +10,13 @@
  * stored file prints to (`<source>`, its suffix kept). Every implementation must write the same bytes. The default
  * directory is `conformance/typescript5` at the repository root.
  *
- * The port brings the languages over one stage at a time: TypeScript 5's, C's and C++'s sources, and the Python each
- * program of `conformance/transpilers/typescript-to-python` translates to, come with their stages, which the Python
- * implementation has reached; the other language's source (SystemVerilog) and the grammars are set aside until their
- * stages, their files left as 0.3 wrote them.
+ * It also writes, beside each program of `conformance/transpilers/typescript-to-python`, the Python it translates to
+ * (`<program>.py`): the program parsed into a store holding both languages (`Transpilers.store()`), transpiled into the
+ * module at `<program>.py`, and that module printed.
+ *
+ * The port brings the languages over one stage at a time: C's and C++'s sources come with their stage, which the
+ * Python implementation has reached; the other language's source (SystemVerilog) and the grammars are set aside until
+ * their stages, their files left as 0.3 wrote them.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,12 +26,15 @@ import { fileURLToPath } from "node:url";
 import { JSON, Plain, References } from "@mbse/schemas/Framework";
 
 import * as Python3 from "../Python3/index.js";
+import * as Transpilers from "../Transpilers/index.js";
+import * as TypeScript5 from "../TypeScript5/index.js";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../conformance");
 export const DEFAULT = join(ROOT, "typescript5");
 
 /** The language each source is, by its suffix. */
-export const LANGUAGES: ReadonlyMap<string, typeof Python3> = new Map([[".py", Python3]]);
+export const LANGUAGES: ReadonlyMap<string, typeof Python3 | typeof TypeScript5> = new Map<string,
+  typeof Python3 | typeof TypeScript5>([[".py", Python3], [".ts", TypeScript5], [".tsx", TypeScript5]]);
 
 /** The frame of a parse's transaction, executed in `store`, as JSON, two-space indented. */
 export function frame(store: any, parse: (txn: any) => any): string {
@@ -50,11 +57,29 @@ export function render(sources: string = join(ROOT, "sources")): Map<string, str
   return files;
 }
 
+/** File name -> text, for the Python each TypeScript program translates to. */
+export function transpiled(programs: string = join(ROOT, "transpilers", "typescript-to-python")): Map<string, string> {
+  const store = Transpilers.store();
+  const files = new Map<string, string>();
+  for (const name of readdirSync(programs).filter((name) => extname(name) === ".ts").sort()) {
+    const target = `${name.slice(0, -".ts".length)}.py`;
+    store.transaction(TypeScript5.Parse.parse(readFileSync(join(programs, name), "utf8"), name));
+    store.transaction(Transpilers.TypeScriptToPython.transpile(store, name, target));
+    files.set(target, Python3.Print.print_module(store, target));
+  }
+  return files;
+}
+
 export function main(directory: string = DEFAULT): void {
   mkdirSync(directory, { recursive: true });
   for (const [name, text] of render()) {
     writeFileSync(join(directory, name), text, "utf8");
     console.log("wrote", join(directory, name));
+  }
+  const programs = join(ROOT, "transpilers", "typescript-to-python");
+  for (const [name, text] of transpiled(programs)) {
+    writeFileSync(join(programs, name), text, "utf8");
+    console.log("wrote", join(programs, name));
   }
 }
 

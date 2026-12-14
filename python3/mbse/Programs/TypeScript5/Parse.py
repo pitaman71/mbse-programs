@@ -1087,11 +1087,17 @@ class _Converter:
 
     def switch_statement(self, ts: _TS) -> _Node:
         cases: list[_Node] = []
+        start = 0  # where the last case begins
         for case in [c for c in self.require(ts, "body").children if c.is_named]:
             if case.type == "comment":  # after a case, which tree-sitter-typescript ends where its last statement does
-                if cases:
-                    cases[-1].consequent = (cases[-1].consequent or []) + [self.comment(case, case.prev_sibling)]
+                if cases and cases[-1].branch == "error":  # invalid syntax: its text runs on to the comment, among
+                    # its statements *(agent)*
+                    cases[-1].text = self.written_between(start, case.end_byte)
+                    cases[-1].body = cases[-1].body + [self.comment(case, case.prev_sibling)]
+                elif cases:
+                    cases[-1].consequent = cases[-1].consequent + [self.comment(case, case.prev_sibling)]
                 continue
+            start = case.start_byte
             cases.append(self.guarded(case, self.switch_case))
         return _Node("switchstatement", discriminant=self.condition(self.require(ts, "value")), cases=cases)
 
@@ -1219,6 +1225,7 @@ class _Converter:
         they modify, which tree-sitter-typescript reads as members of those names (a line ends no modifier of
         theirs), modify it."""
         pending: list[_Node] = []
+        first: list[_TS] = []  # where the pending decorators begin
         modifiers: dict[int, list[_TS]] = {}  # by the member they modify
         held: list[_TS] = []
         nodes = [c for c in body.children if c.type not in _EXTRAS]
@@ -1234,10 +1241,13 @@ class _Converter:
 
         def member(ts: _TS) -> Any:
             if ts.type == "decorator":
+                first[:] = first or [ts]
                 pending.append(self.decorator(ts))
                 return None
             if any(ts in m for m in modifiers.values()):  # a modifier, its decorators the member's
-                pending.extend(self.decorator(d) for d in self.fields(ts, "decorator"))
+                decorators = self.fields(ts, "decorator")
+                first[:] = first or decorators[:1]
+                pending.extend(self.decorator(d) for d in decorators)
                 return None
             made = self.member(ts)
             for modifier in modifiers.get(ts.id, []):
@@ -1247,9 +1257,13 @@ class _Converter:
                     made.static = True
                 else:
                     made.methodKind = self.text(self.kids(modifier)[-1])
-            if pending:
-                made.decorators = pending + (made.decorators or [])
+            if pending and made.decorators is None:  # an index signature, which holds no decorators: invalid
+                # syntax, as written from its first decorator *(agent)*
+                made = self.new(first[0], "error", text=self.written_between(first[0].start_byte, ts.end_byte))
+            elif pending:
+                made.decorators = pending + made.decorators
             pending.clear()
+            first.clear()
             return made
 
         listed = self.listed(body.children, lambda ts: self.guarded(ts, member), body.children[0])
@@ -2332,7 +2346,6 @@ class _Converter:
         "type_predicate": lambda self, ts: self.predicate(ts), "asserts": lambda self, ts: self.predicate(ts),
         "call_expression": lambda self, ts: self.import_or_reference(ts),
         "const": lambda self, ts: _Node("tstypereference", typeName=_Node("identifier", name="const")),
-        "template_type": lambda self, ts: self.type(self.named(ts)[0]),
     }
 
     # JSX: `TypeScript5`'s JSX kinds and their helpers
