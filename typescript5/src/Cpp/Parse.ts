@@ -388,7 +388,7 @@ function prepare(text: string, root: TS, _source: _Source): [string, Prepared] {
           found.modules.set(start, module_(tokens.slice(k + 1, stop).map((t) => t[2]), stop > k + 1
             ? slice(tokens[k + 1]![0], tokens[stop - 1]![1]) : "", word(k), exported));
         } catch (thrown) {
-          if (!(thrown instanceof _Invalid)) throw thrown;
+          (thrown as _Invalid).kept(); // what else it throws, a fault of the pre-pass's, throws
           found.modules.set(start, new _Node("error", { text: slice(start, tokens[stop]![1]) }));
         }
         found.items.push([start, start, start]);
@@ -576,24 +576,15 @@ function conversion_type(tokens: Token[], first: number): number {
 const INTEGER = /^(?:(0[xX](?:'?[0-9a-fA-F])+|0[bB](?:'?[01])+|0(?:'?[0-7])*|[1-9](?:'?[0-9])*)([A-Za-z_][\p{L}\p{N}_]*)?)$/u;
 
 /** A hexadecimal floating literal's value, `0x1.8p3`, correctly rounded, as Python's `float.fromhex`; beyond the
- * largest, infinity (where Python's raises `OverflowError`). */
+ * largest, infinity (where Python's raises `OverflowError`): its digits times a power of two, exactly, rounded once,
+ * as JavaScript rounds a `bigint` or a decimal's text to a number. A power beyond any a number reaches is clamped, which
+ * changes no value: it gives zero or infinity still. */
 function fromhex(digits: string): number {
   const [, whole, fraction, exponent] = /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)[pP]([+-]?[0-9]+)$/.exec(digits)!;
-  let mantissa = BigInt(`0x0${whole}${fraction}`);
-  let scale = Number(exponent) - 4 * fraction!.length;
-  if (mantissa === 0n) return 0;
-  const top = mantissa.toString(2).length + scale; // the value is below 2 ** top, and at least 2 ** (top - 1)
-  const lowest = Math.max(top - 53, -1074); // the scale of the last bit a double keeps
-  if (lowest > scale) { // rounded to that bit, half to even
-    const shift = BigInt(lowest - scale);
-    const half = 1n << (shift - 1n);
-    const rest = mantissa & ((1n << shift) - 1n);
-    mantissa >>= shift;
-    if (rest > half || rest === half && (mantissa & 1n) === 1n) mantissa += 1n;
-    scale = lowest;
-  }
-  if (top > 1024) return Infinity;
-  return scale < -1022 ? Number(mantissa) * 2 ** -1022 * 2 ** (scale + 1022) : Number(mantissa) * 2 ** scale;
+  const mantissa = BigInt(`0x0${whole}${fraction}`);
+  const scale = Math.min(Math.max(Number(exponent) - 4 * fraction!.length, -1200 - 4 * (whole! + fraction!).length),
+    1100);
+  return scale >= 0 ? Number(mantissa << BigInt(scale)) : Number(`${mantissa * 5n ** BigInt(-scale)}e${scale}`);
 }
 
 /** A number's literal: its value, an int or a float, its spelling, and what the spelling encodes. */
@@ -1380,7 +1371,7 @@ class Converter extends C._Converter {
       declarator: this.declarator(this.require(ts, "declarator")) });
     made.virt_specifiers = this.lifted.virt_specifiers;
     made.requires = this.lifted.requires;
-    if (C._binder(made.declarator).branch !== "functiondeclarator" || C._identifier(made.declarator) === null) {
+    if (C._binder(made.declarator).branch !== "functiondeclarator" || none(C._identifier(made.declarator))) {
       throw new _Invalid(ts.type);
     }
     const clauses = new Map(this.named(ts).map((c) => [c.type, c]));
