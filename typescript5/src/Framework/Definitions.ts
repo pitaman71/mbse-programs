@@ -70,8 +70,8 @@ export class Scope {
 
   readonly separator: string;
 
-  constructor(readonly kind: string, readonly owner: Entity | null, readonly parent: Scope | null,
-    readonly node: unknown = null, separator: string | null = null) {
+  constructor(readonly kind: string, public owner: Entity | null, readonly parent: Scope | null,
+    public node: unknown = null, separator: string | null = null) {
     this.separator = separator ?? parent?.separator ?? "::";
   }
 
@@ -155,12 +155,12 @@ export class Scope {
  * nodes are places in a store, which a program holds as values (Python3's `Definitions.Anchor`), keys them by value,
  * overriding it *(agent)*. */
 export class Program {
-  readonly macros = new Scope("macros", null, null);
+  macros = new Scope("macros", null, null);
   private readonly all: Entity[] = [];
-  private readonly declared = new Map<unknown, Entity>();
+  protected readonly declared = new Map<unknown, Entity>();
   private readonly scopes = new Map<unknown, Scope>();
 
-  constructor(readonly root: Scope) {}
+  constructor(public root: Scope) {}
 
   /** What finds `node` in the program's maps: its identity. */
   key(node: unknown): unknown {
