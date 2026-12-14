@@ -743,8 +743,9 @@ class _Definer extends C._Definer {
         this.program.declares(each, found[0]!);
       } else {
         const text = _name(fields.get("name"));
-        this.program.declares(each, this.bind(scope, text ? _split(text)[0].at(-1)! : "", name,
-          "using declaration"));
+        if (text !== null) { // a name no text names (`using decltype(x)::y;`) binds nothing
+          this.program.declares(each, this.bind(scope, _split(text)[0].at(-1)!, name, "using declaration"));
+        }
       }
     });
   }

@@ -679,8 +679,8 @@ class _Definer(C._Definer):
                 self.program.declares(each, found[0])
             else:
                 text = _name(fields["name"])
-                self.program.declares(each, self.bind(scope, _split(text)[0][-1] if text else "", name,
-                                                      "using declaration"))
+                if text is not None:  # a name no text names (`using decltype(x)::y;`) binds nothing
+                    self.program.declares(each, self.bind(scope, _split(text)[0][-1], name, "using declaration"))
 
     def using_enum(self, node: Any, props: dict[str, Any], scope: Scope, at: Anchor) -> None:
         """`using enum E;`: its enumerators found from `scope`."""
