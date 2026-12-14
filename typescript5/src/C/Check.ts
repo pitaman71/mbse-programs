@@ -82,10 +82,10 @@
  *   a member declaration may, and holds statements in its `body`, each of which is checked as one *(agent)*;
  * - terms: each term a statement or a part holds, as its dialect validates it (`C`'s, `C Types`' or `C Preprocessor`'s
  *   `DIALECT.validate`, each reading the others); a helper a statement holds alone (a specifier, a declarator, an
- *   attribute specifier), by its own checks (`C.Expressions.Kinds.problems`: an identifier's spelling, a literal's
- *   value) and its terms as their dialect validates them. The names a term refers to are taken as bound *(agent)*:
- *   binding them is the unit's, which `Definitions` resolves, not a term's. What depends on the target is deferred,
- *   below.
+ *   attribute specifier), by its own checks (`C.Expressions.Expressions.problems`: an identifier's spelling, a
+ *   literal's value) and its terms as their dialect validates them. The names a term refers to are taken as bound
+ *   *(agent)*: binding them is the unit's, which `Definitions` resolves, not a term's. What depends on the target is
+ *   deferred, below.
  *
  * **The ABI is applied last.** As the user decided, "Of course C and C++ need a ABI, but if we can model programs in an
  * abi-agnostic form and apply the ABI at the last minute, that would be advantageous". A program names no ABI: a unit
