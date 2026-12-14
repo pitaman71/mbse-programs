@@ -3,7 +3,7 @@
 
 # Test plan — typescript5
 
-Scope: everything under `typescript5/src` (the framework, and the Ccpp, Python, TypeScript and Verilog languages with their
+Scope: everything under `typescript5/src` (the framework, and the C, Cpp, Ccpp, Python, TypeScript and Verilog languages with their
 standards, parsers, printers and definitions, the transpilers and the bridges) and cross-implementation conformance. The design reference is mbse-basis [FEA-008: expressive program models](../../../mbse-basis/docs/features/FEA-008.md), with its capabilities; this plan and the
 Python one mirror each other case for case, with the deliberate differences of `../../docs/EQUIVALENCE.md`.
 mbse-schemas is tested in mbse-schemas.
@@ -54,11 +54,20 @@ npm run conformance           # regenerate ../conformance/typescript5
 | `48_TypeScript5Check.ipynb` | TS5CHK | 11 | as in Python, a version given as `[5, 9]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
 | `49_TypeScript5Conformance.ipynb` | TS5CONF | 2 | as in Python, from this side |
 | `50_TypeScriptToPython.ipynb` | TRN | 8 | as in Python, but TRN-01 runs the TypeScript programs themselves in Node, and compares what they print with the `.out` beside them; Python literals the transpiler writes are read by Python's lexical rules (`Python3.Parse.evaluated`) |
+| `51_CParse.ipynb` | CPRS | 10 | as in Python, through web-tree-sitter with tree-sitter-c's wasm; CPRS-09's positions are converted from UTF-16 units, and CPRS-03's hexadecimal floating literals are read by their digits, as `float.fromhex` reads them |
+| `52_CPrint.ipynb` | CPRT | 6 | as in Python |
+| `53_CConformance.ipynb` | CCONF | 2 | as in Python, from this side |
+| `54_CDefinitions.ipynb` | CDEF | 9 | as in Python, anchors compared by `equals` and keyed by their text |
+| `55_CCheck.ipynb` | CCHK | 11 | as in Python, an edition given as `[23]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
+| `56_CppParse.ipynb` | XPRS | 10 | as in Python, through web-tree-sitter with tree-sitter-cpp's wasm; XPRS-09's positions are converted from UTF-16 units, and XPRS-03's hexadecimal floating literals are read by their digits, as `float.fromhex` reads them |
+| `57_CppPrint.ipynb` | XPRT | 6 | as in Python |
+| `58_CppConformance.ipynb` | XCONF | 2 | as in Python, from this side |
+| `59_CppDefinitions.ipynb` | XDEF | 9 | as in Python, anchors compared by `equals` and keyed by their text |
+| `60_CppCheck.ipynb` | XCHK | 11 | as in Python, an edition given as `[23]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
 
-Total: 325 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
+Total: 401 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
 while the port brings each language over, as in Python: `run-notebooks.ts` skips them (`SET_ASIDE`), `tsconfig.json`
-and `c8` leave out their code. The port's suites of stage 4 (C*, X*) are Python's alone until this implementation
-reaches them.
+and `c8` leave out their code.
 
 ---
 
