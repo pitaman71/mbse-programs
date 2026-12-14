@@ -96,7 +96,7 @@ const _HOLDERS: ReadonlySet<string> = new Set([...Statements.KINDS, "Error", "Me
   (kind) => `${Statements.LANGUAGE}.${kind}`));
 const _SEPARATOR = "::";
 
-type Props = C.Props;
+type Props = Map<string, any>;
 
 /** What a unit declares: C's `Program` (`Programs.C.Definitions.Program`), its global scope a 'namespace' whose
  * qualified names join with `::`. */
@@ -519,10 +519,10 @@ class _Definer extends C._Definer {
     this.prop(record, props, "default", scope, at, ORDINARY);
   }
 
-  static override readonly TERMS: ReadonlyMap<string, C.TermHandler> = new Map<string, C.TermHandler>([
+  static override readonly TERMS = new Map([
     ...C._Definer.TERMS,
     ...["qualifiedname", "templateid", "operatorname", "conversionname", "destructorname", "literaloperatorname"].map(
-      (tag): [string, C.TermHandler] => [tag, _Definer.prototype.named]),
+      (tag) => [tag, _Definer.prototype.named] as const),
     ["lambdaexpression", _Definer.prototype.lambda_], ["requiresexpression", _Definer.prototype.requires_expression],
     ["classspecifier", _Definer.prototype.specifier], ["enumspecifier", _Definer.prototype.specifier],
   ]);
@@ -812,10 +812,10 @@ class _Definer extends C._Definer {
       (element, i) => this.statement(_branch(element)[1], members, at.child("members", i, rank)));
   }
 
-  static override readonly STATEMENTS: ReadonlyMap<string, C.StatementHandler> = new Map<string, C.StatementHandler>([
+  static override readonly STATEMENTS = new Map([
     ...C._Definer.STATEMENTS,
     ...["IfStatement", "SwitchStatement", "WhileStatement", "ForStatement", "RangeForStatement"].map(
-      (kind): [string, C.StatementHandler] => [kind, _Definer.prototype.loop]),
+      (kind) => [kind, _Definer.prototype.loop] as const),
     ["SimpleDeclaration", _Definer.prototype.declaration], ["MemberDeclaration", _Definer.prototype.member_declaration],
     ["FunctionDefinition", _Definer.prototype.function_definition], ["Handler", _Definer.prototype.handler],
     ["NamespaceDefinition", _Definer.prototype.namespace],

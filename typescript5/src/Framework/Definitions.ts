@@ -19,6 +19,19 @@
  * Entities are found by name only: choosing among overloads, and names that depend on types, are not resolved.
  */
 
+/** Python's ordering of tuples, of ints or of tuples of ints: element by element, then the shorter first. The
+ * languages whose anchors are places in a store (Python3's, TypeScript5's, C's) sort by it the anchors' `order`, which
+ * Python compares as tuples *(agent: TypeScript has no tuples)*. */
+export function compare(a: readonly (number | readonly number[])[],
+  b: readonly (number | readonly number[])[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i]!, y = b[i]!;
+    const found = typeof x === "number" ? x - (y as number) : compare(x, y as readonly number[]);
+    if (found !== 0) return found;
+  }
+  return a.length - b.length;
+}
+
 /** Something a program declares. `kind` names what it is in its language ('namespace', 'class', 'function', ...);
  * `name` is null for an unnamed entity. `parent` is the scope it is declared in, and `scope` its own members, for an
  * entity that has them. `declarations` are the syntax nodes that declare it, in source order, and `definition` the one
@@ -70,8 +83,11 @@ export class Scope {
 
   readonly separator: string;
 
-  constructor(readonly kind: string, public owner: Entity | null, readonly parent: Scope | null,
-    public node: unknown = null, separator: string | null = null) {
+  constructor(readonly kind: string,
+    public owner: Entity | null, // settable, as Python's: C's definer sets a function's scope's owner once it binds it
+    readonly parent: Scope | null,
+    public node: unknown = null, // settable, as Python's: C++'s definer sets a class scope's node to its members'
+    separator: string | null = null) {
     this.separator = separator ?? parent?.separator ?? "::";
   }
 
@@ -155,12 +171,12 @@ export class Scope {
  * nodes are places in a store, which a program holds as values (Python3's `Definitions.Anchor`), keys them by value,
  * overriding it *(agent)*. */
 export class Program {
-  macros = new Scope("macros", null, null);
+  macros = new Scope("macros", null, null); // settable, as Python's: C's and C++'s programs set theirs
   private readonly all: Entity[] = [];
-  protected readonly declared = new Map<unknown, Entity>();
+  protected readonly declared = new Map<unknown, Entity>(); // as Python's `_declares`: C++'s `declared_within`
   private readonly scopes = new Map<unknown, Scope>();
 
-  constructor(public root: Scope) {}
+  constructor(public root: Scope) {} // settable, as Python's: C++'s program makes its root a namespace
 
   /** What finds `node` in the program's maps: its identity. */
   key(node: unknown): unknown {

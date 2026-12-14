@@ -113,7 +113,7 @@ import { Objects, Terms } from "@mbse/expressions/Framework";
 import { Plain, References, Repr, Schemas as SchemaKinds } from "@mbse/schemas/Framework";
 
 import * as Definitions from "../Framework/Definitions.js";
-import { Entity, Scope } from "../Framework/Definitions.js";
+import { Entity, Scope, compare } from "../Framework/Definitions.js";
 import { WORKSPACE } from "../Framework/Model.js";
 import * as Statements from "./Statements.js";
 
@@ -143,16 +143,6 @@ export type Binding = (name: string, at: Anchor) => void;
 type Step = string | number;
 /** An anchor's order: a tuple of tuples of ints, compared as Python compares tuples (`compare`). */
 type Order = readonly (readonly number[])[];
-
-/** Python's ordering of tuples, of ints or of tuples of ints: element by element, then the shorter first. */
-function compare(a: readonly (number | readonly number[])[], b: readonly (number | readonly number[])[]): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    const x = a[i]!, y = b[i]!;
-    const found = typeof x === "number" ? x - (y as number) : compare(x, y as readonly number[]);
-    if (found !== 0) return found;
-  }
-  return a.length - b.length;
-}
 
 /** A place in a unit: its statement's, declaration's or member declaration's place from the unit, rendered
  * (`statement`), the statement's property holding the place (`property`, None for the statement itself) and the
@@ -338,9 +328,9 @@ export function _keywords(specifiers: any): Set<string> {
 
 // --- Defining ---
 
-export type Props = Map<string, any>;
-export type TermHandler = (this: _Definer, record: any, props: Props, scope: Scope, at: Anchor, space: string) => void;
-export type StatementHandler = (this: _Definer, node: any, props: Props, scope: Scope, at: Anchor) => void;
+type Props = Map<string, any>;
+type TermHandler = (this: _Definer, record: any, props: Props, scope: Scope, at: Anchor, space: string) => void;
+type StatementHandler = (this: _Definer, node: any, props: Props, scope: Scope, at: Anchor) => void;
 
 /** Declares what a unit binds, visiting each place with its scope and the name space a name is written in there.
  * `HOLDERS` are the schemas that have a statement's place, its language's *(agent: a class attribute, so that
