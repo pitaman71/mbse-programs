@@ -89,7 +89,7 @@ class Printer(C.Printer):
             return (record.text.get() or "") + " "
         return (self.declaration(record) if tag == "simpledeclaration" else self.e(record, COMMA)) + "; "
 
-    def requires(self, prop: Any) -> str:
+    def requires_clause(self, prop: Any) -> str:
         return self.optional(prop, " requires ", self.constraint)
 
     def initialized(self, prop: Any) -> str:
@@ -98,14 +98,14 @@ class Printer(C.Printer):
 
     def declaration(self, node: Any) -> str:
         """A declaration without its `;`: its attributes, specifiers and declarators, each with what initializes it."""
-        declarators = ", ".join(self.declarator_of(d.declarator) + self.initialized(d.initializer) + self.requires(
-            d.requires) for d in _many(node.declarators))
+        declarators = ", ".join(self.declarator_of(d.declarator) + self.initialized(d.initializer)
+                                + self.requires_clause(d.requires) for d in _many(node.declarators))
         return self.attributes_of(node) + _declared(self.specifiers_of(node), declarators)
 
     def member_declaration(self, node: Any) -> str:
         declarators = []
         for d in _many(node.declarators):
-            written = self.declarator_of(d.declarator) + self.requires(d.requires) + "".join(
+            written = self.declarator_of(d.declarator) + self.requires_clause(d.requires) + "".join(
                 " " + v for v in _many(d.virt_specifiers)) + (" = 0" if d.pure.get() else "")
             written += self.optional(d.bitfield, " : " if written else ": ", lambda held: self.e(held, CONDITIONAL))
             initializer = self.initialized(d.initializer)  # after a bit-field's width, `{3}` spaced from it
@@ -115,7 +115,7 @@ class Printer(C.Printer):
 
     def function(self, node: Any, level: int) -> list[str]:
         head = self.attributes_of(node) + _declared(self.specifiers_of(node), self.declarator_of(node.declarator))
-        head += "".join(" " + v for v in _many(node.virt_specifiers)) + self.requires(node.requires)
+        head += "".join(" " + v for v in _many(node.virt_specifiers)) + self.requires_clause(node.requires)
         initializers = [self.written(_held(i.member)) + self.initializer(self.part(_held(i.initializer))) + (
             "..." if i.pack.get() else "") for i in _many(node.initializers)]
         written = " : " + ", ".join(initializers) if initializers else ""
@@ -182,7 +182,7 @@ class Printer(C.Printer):
 
     def template(self, node: Any, level: int) -> list[str]:
         parameters = ", ".join(self.written(p) for p in _many(node.parameters))
-        head = f"template <{parameters}>" + self.requires(node.requires)
+        head = f"template <{parameters}>" + self.requires_clause(node.requires)
         return [_INDENT * level + head, *self.statement_lines(_one(node.declaration), level)]
 
     def instantiation(self, node: Any, level: int) -> list[str]:

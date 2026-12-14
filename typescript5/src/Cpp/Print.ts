@@ -81,7 +81,7 @@ export class Printer extends C.Printer {
     return (tag === "simpledeclaration" ? this.declaration(record) : this.e(record, COMMA)) + "; ";
   }
 
-  override requires(prop: any): string {
+  requires_clause(prop: any): string {
     return this.optional(prop, " requires ", (held) => this.constraint(held));
   }
 
@@ -93,14 +93,14 @@ export class Printer extends C.Printer {
   /** A declaration without its `;`: its attributes, specifiers and declarators, each with what initializes it. */
   override declaration(node: any): string {
     const declarators = _many(node.declarators).map((d) => this.declarator_of(d.declarator)
-      + this.initialized(d.initializer) + this.requires(d.requires)).join(", ");
+      + this.initialized(d.initializer) + this.requires_clause(d.requires)).join(", ");
     return this.attributes_of(node) + _declared(this.specifiers_of(node), declarators);
   }
 
   override member_declaration(node: any): string {
     const declarators: string[] = [];
     for (const d of _many(node.declarators)) {
-      let written = this.declarator_of(d.declarator) + this.requires(d.requires) + _many(d.virt_specifiers)
+      let written = this.declarator_of(d.declarator) + this.requires_clause(d.requires) + _many(d.virt_specifiers)
         .map((v) => " " + v).join("") + (d.pure.get() ? " = 0" : "");
       written += this.optional(d.bitfield, written ? " : " : ": ", (held) => this.e(held, CONDITIONAL));
       const initializer = this.initialized(d.initializer); // after a bit-field's width, `{3}` spaced from it
@@ -112,7 +112,7 @@ export class Printer extends C.Printer {
 
   override function(node: any, level: number): string[] {
     let head = this.attributes_of(node) + _declared(this.specifiers_of(node), this.declarator_of(node.declarator));
-    head += _many(node.virt_specifiers).map((v) => " " + v).join("") + this.requires(node.requires);
+    head += _many(node.virt_specifiers).map((v) => " " + v).join("") + this.requires_clause(node.requires);
     const initializers = _many(node.initializers).map((i) => this.written(_held(i.member))
       + this.initializer(this.part(_held(i.initializer))) + (i.pack.get() ? "..." : ""));
     const written = initializers.length > 0 ? " : " + initializers.join(", ") : "";
@@ -191,7 +191,7 @@ export class Printer extends C.Printer {
 
   template(node: any, level: number): string[] {
     const parameters = _many(node.parameters).map((p) => this.written(p)).join(", ");
-    const head = `template <${parameters}>` + this.requires(node.requires);
+    const head = `template <${parameters}>` + this.requires_clause(node.requires);
     return [_INDENT.repeat(level) + head, ...this.statement_lines(_one(node.declaration), level)];
   }
 
