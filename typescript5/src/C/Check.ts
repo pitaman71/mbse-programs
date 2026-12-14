@@ -299,7 +299,7 @@ export class _Availability {
   kind(schema: string, what: string): string[] {
     const versions = this.versions.get(schema);
     if (versions === undefined || versions.has(this.target)) return [];
-    const first = [...versions].reduce((least, year) => (year < least ? year : least)); // Python's min
+    const first = [...versions].sort((x, y) => Number(x - y))[0]!; // Python's min
     return [`${what} needs ${this.names.get(first)}`];
   }
 
