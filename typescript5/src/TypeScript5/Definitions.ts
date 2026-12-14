@@ -114,7 +114,7 @@ import { Objects, Terms } from "@mbse/expressions/Framework";
 import { Plain, References, Repr, Schemas as SchemaKinds } from "@mbse/schemas/Framework";
 
 import * as Definitions from "../Framework/Definitions.js";
-import { Entity, Scope } from "../Framework/Definitions.js";
+import { Entity, Scope, compare } from "../Framework/Definitions.js";
 import { WORKSPACE } from "../Framework/Model.js";
 import * as Statements from "./Statements.js";
 
@@ -158,16 +158,6 @@ const _RANKS = new Map<string, Map<string, number>>();
 type Step = string | number;
 /** An anchor's order: a tuple of tuples of ints, compared as Python compares tuples (`compare`). */
 type Order = readonly (readonly number[])[];
-
-/** Python's ordering of tuples, of ints or of tuples of ints: element by element, then the shorter first. */
-function compare(a: readonly (number | readonly number[])[], b: readonly (number | readonly number[])[]): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    const x = a[i]!, y = b[i]!;
-    const found = typeof x === "number" ? x - (y as number) : compare(x, y as readonly number[]);
-    if (found !== 0) return found;
-  }
-  return a.length - b.length;
-}
 
 /** A place in a program: its statement's, clause's or member's place from the program, rendered (`statement`), the
  * statement's property holding the place (`property`, None for the statement itself) and the place's path within
