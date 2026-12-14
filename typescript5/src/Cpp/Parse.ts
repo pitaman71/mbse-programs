@@ -575,18 +575,6 @@ function conversion_type(tokens: Token[], first: number): number {
 
 const INTEGER = /^(?:(0[xX](?:'?[0-9a-fA-F])+|0[bB](?:'?[01])+|0(?:'?[0-7])*|[1-9](?:'?[0-9])*)([A-Za-z_][\p{L}\p{N}_]*)?)$/u;
 
-/** A hexadecimal floating literal's value, `0x1.8p3`, correctly rounded, as Python's `float.fromhex`; beyond the
- * largest, infinity (where Python's raises `OverflowError`): its digits times a power of two, exactly, rounded once,
- * as JavaScript rounds a `bigint` or a decimal's text to a number. A power beyond any a number reaches is clamped, which
- * changes no value: it gives zero or infinity still. */
-function fromhex(digits: string): number {
-  const [, whole, fraction, exponent] = /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)[pP]([+-]?[0-9]+)$/.exec(digits)!;
-  const mantissa = BigInt(`0x0${whole}${fraction}`);
-  const scale = Math.min(Math.max(Number(exponent) - 4 * fraction!.length, -1200 - 4 * (whole! + fraction!).length),
-    1100);
-  return scale >= 0 ? Number(mantissa << BigInt(scale)) : Number(`${mantissa * 5n ** BigInt(-scale)}e${scale}`);
-}
-
 /** A number's literal: its value, an int or a float, its spelling, and what the spelling encodes. */
 function number(text: string): _Node {
   const integer = INTEGER.exec(text);
@@ -602,7 +590,7 @@ function number(text: string): _Node {
       suffix: suffix || null });
   }
   const digits = floating![1]!.replaceAll("'", ""); // tree-sitter reads no other number, nor a suffix but C++'s
-  const value = ["0x", "0X"].includes(digits.slice(0, 2)) ? fromhex(digits) : Number(digits); // beyond the largest:
+  const value = ["0x", "0X"].includes(digits.slice(0, 2)) ? C.fromhex(digits) : Number(digits); // beyond the largest:
   // read as infinity
   return new _Node("literal", { value: _scalar(value), text, separators: text.includes("'"),
     suffix: floating![2] || null });

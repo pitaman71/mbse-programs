@@ -807,8 +807,9 @@ function units(body: string): bigint[] {
 /** A hexadecimal floating literal's value, `0x1.8p3`, correctly rounded, as Python's `float.fromhex`; beyond the
  * largest, infinity (where Python's raises `OverflowError`): its digits times a power of two, exactly, rounded once,
  * as JavaScript rounds a `bigint` or a decimal's text to a number. A power beyond any a number reaches is clamped, which
- * changes no value: it gives zero or infinity still. */
-function fromhex(digits: string): number {
+ * changes no value: it gives zero or infinity still. TypeScript's own, for want of `float.fromhex`, which C++'s parse
+ * reads too. */
+export function fromhex(digits: string): number {
   const [, whole, fraction, exponent] = /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)[pP]([+-]?[0-9]+)$/.exec(digits)!;
   const mantissa = BigInt(`0x0${whole}${fraction}`);
   const scale = Math.min(Math.max(Number(exponent) - 4 * fraction!.length, -1200 - 4 * (whole! + fraction!).length),
