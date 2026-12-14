@@ -499,7 +499,7 @@ def _introducer(tokens: list[tuple[int, int, str]], close: int) -> bool:
     subscript's), but `return` and its like, and opens no attribute's `[[`."""
     opening = C._opening(tokens, close)
     previous = tokens[opening - 1][2] if opening > 0 else ""
-    following = tokens[opening + 1][2] if opening + 1 < len(tokens) else ""
+    following = tokens[opening + 1][2]  # the `]` at `close`, at least
     return following != "[" and previous not in (")", "]", "[") and not (
         C._WORD.fullmatch(previous) and previous not in ("return", "co_return", "co_yield", "throw"))
 
@@ -682,9 +682,8 @@ class _Converter(C._Converter):
     def conditioned(self, ts: _TS, made: _Node) -> _Node:
         """`made`, given its initializer and its condition from a condition_clause."""
         initializer = self.field(ts, "initializer")
-        if initializer is not None:
-            made.initializer = self.init_statement(self.named(initializer)[0] if initializer.type == "init_statement"
-                                                   else initializer)
+        if initializer is not None:  # an init_statement, as tree-sitter-cpp writes it
+            made.initializer = self.init_statement(self.named(initializer)[0])
         value = self.require(ts, "value")
         made.condition = self.declaration(value) if value.type == "declaration" else _Branch(
             "expression", self.expression(value))
@@ -722,9 +721,8 @@ class _Converter(C._Converter):
         made.initializer = self.aliased(ts.children[1])
         if initializer is not None:
             made.initializer = self.init_statement(initializer)
-        if condition is not None:
-            made.condition = self.declaration(condition) if condition.type == "declaration" else _Branch(
-                "expression", self.expression(condition))
+        if condition is not None:  # an expression: tree-sitter-cpp reads no declaration there
+            made.condition = _Branch("expression", self.expression(condition))
         if update is not None:
             made.increment = self.expression(update)
         return made
@@ -739,9 +737,8 @@ class _Converter(C._Converter):
         made.range = self.expression(right)
         initializer = self.field(ts, "initializer")
         made.initializer = self.aliased(ts.children[1])
-        if made.initializer is None and initializer is not None:
-            made.initializer = self.init_statement(self.named(initializer)[0] if initializer.type == "init_statement"
-                                                   else initializer)
+        if made.initializer is None and initializer is not None:  # an init_statement, as tree-sitter-cpp writes it
+            made.initializer = self.init_statement(self.named(initializer)[0])
         return made
 
     def co_return(self, ts: _TS) -> _Node:
@@ -948,7 +945,7 @@ class _Converter(C._Converter):
             return self.specifier(ts)[0]
         parts = [self.text(c) for c in ts.children[1:] if c.type != "comment"]  # operator_name, the last kind of name
         if parts and parts[0].startswith('""'):
-            return _Node("literaloperatorname", suffix=parts[-1] if len(parts) > 1 else parts[0][2:])
+            return _Node("literaloperatorname", suffix=parts[-1])  # after `""`, which tree-sitter-cpp reads apart
         return _Node("operatorname", operator=_ALTERNATIVES.get("".join(parts), "".join(parts)))
 
     def qualified_parts(self, ts: _TS) -> tuple[bool, list[_Node], _TS]:
@@ -1053,7 +1050,7 @@ class _Converter(C._Converter):
         node = self.field(ts, "declarator")
         while node is not None and node.type in ("abstract_pointer_declarator", "abstract_reference_declarator"):
             wrappers.append(node)
-            node = self.named(node)[-1] if self.named(node) else None
+            node = self.named(node)[-1]  # the function's declarator, at last
         declarator: _Node | None = None
         for w in reversed(wrappers):
             if w.type == "abstract_pointer_declarator":
@@ -1280,15 +1277,19 @@ class _Converter(C._Converter):
         return _Node("explicitinstantiation", extern=self.local(ts) in self.pre.extern, declaration=declaration)
 
     def friend(self, ts: _TS) -> _Node:
+        """A friend declaration, a member's: C++ rejects one outside a class, `template <class T> friend class F;`,
+        which tree-sitter-cpp reads."""
+        if not self.member_context:
+            raise _Invalid(ts.type)
         inner = self.named(ts)
         if inner and inner[0].type in ("declaration", "function_definition", "field_declaration"):
-            made = self.convert_member(inner[0]) if self.member_context else self.convert(inner[0])
+            made = self.convert_member(inner[0])
             made.specifiers = [_Node("declspecifier", keyword="friend"), *made.specifiers]
             return made
         key = next((c.type for c in ts.children if c.type in ("class", "struct", "union")), None)
         specifier = _Node("classspecifier", key=key, name=self.name(inner[0])) if key is not None else (
             self.specifier(inner[0])[0])
-        return _Node("memberdeclaration" if self.member_context else "simpledeclaration", specifiers=[
+        return _Node("memberdeclaration", specifiers=[
             _Node("declspecifier", keyword="friend"), specifier])
 
     def alias(self, ts: _TS) -> _Node:

@@ -547,7 +547,7 @@ function lambda_static(tokens: Token[], at: number): boolean {
 function introducer(tokens: Token[], close: number): boolean {
   const opening = C._opening(tokens, close);
   const previous = opening > 0 ? item(tokens, opening - 1)[2] : "";
-  const following = opening + 1 < tokens.length ? item(tokens, opening + 1)[2] : "";
+  const following = item(tokens, opening + 1)[2]; // the `]` at `close`, at least
   return following !== "[" && ![")", "]", "["].includes(previous) && !(
     fullmatch(C._WORD, previous) && !["return", "co_return", "co_yield", "throw"].includes(previous));
 }
@@ -644,8 +644,8 @@ class Converter extends C._Converter {
   /** The items the pre-pass blanked from `start` and before `end`: C's, and C++20's module declarations. */
   override blanked(start: number, end: number): _Node[] {
     const out: _Node[] = [];
-    const order = (a: [number, number, number], b: [number, number, number]): number =>
-      a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    const order = (a: [number, number, number], b: [number, number, number]): number => // as Python orders tuples
+      4 * Math.sign(a[0] - b[0]) + 2 * Math.sign(a[1] - b[1]) + Math.sign(a[2] - b[2]);
     for (const [at] of [...this.pre.items].sort(order)) {
       if (start <= at && at < end && this.pre.modules.has(at)) {
         const made = this.pre.modules.get(at)!;
@@ -765,9 +765,8 @@ class Converter extends C._Converter {
   /** `made`, given its initializer and its condition from a condition_clause. */
   conditioned(ts: TS, made: _Node): _Node {
     const initializer = this.field(ts, "initializer");
-    if (initializer !== null) {
-      made.initializer = this.init_statement(initializer.type === "init_statement"
-        ? item(this.named(initializer), 0) : initializer);
+    if (initializer !== null) { // an init_statement, as tree-sitter-cpp writes it
+      made.initializer = this.init_statement(item(this.named(initializer), 0));
     }
     const value = this.require(ts, "value");
     made.condition = value.type === "declaration" ? this.declaration(value) : new _Branch(
@@ -811,9 +810,8 @@ class Converter extends C._Converter {
     const [initializer, condition, update] = ["initializer", "condition", "update"].map((n) => this.field(ts, n));
     made.initializer = this.aliased(item(ts.children, 1));
     if (initializer !== null) made.initializer = this.init_statement(initializer!);
-    if (condition !== null) {
-      made.condition = condition!.type === "declaration" ? this.declaration(condition!) : new _Branch(
-        "expression", this.expression(condition!));
+    if (condition !== null) { // an expression: tree-sitter-cpp reads no declaration there
+      made.condition = new _Branch("expression", this.expression(condition!));
     }
     if (update !== null) made.increment = this.expression(update!);
     return made;
@@ -829,9 +827,8 @@ class Converter extends C._Converter {
     made.range = this.expression(right);
     const initializer = this.field(ts, "initializer");
     made.initializer = this.aliased(item(ts.children, 1));
-    if (none(made.initializer) && initializer !== null) {
-      made.initializer = this.init_statement(initializer.type === "init_statement"
-        ? item(this.named(initializer), 0) : initializer);
+    if (none(made.initializer) && initializer !== null) { // an init_statement, as tree-sitter-cpp writes it
+      made.initializer = this.init_statement(item(this.named(initializer), 0));
     }
     return made;
   }
@@ -1065,7 +1062,8 @@ class Converter extends C._Converter {
     const parts = ts.children.slice(1).filter((c) => c.type !== "comment").map((c) => this.text(c)); // operator_name,
     // the last kind of name
     if (parts.length > 0 && parts[0]!.startsWith("\"\"")) {
-      return new _Node("literaloperatorname", { suffix: parts.length > 1 ? parts.at(-1) : parts[0]!.slice(2) });
+      return new _Node("literaloperatorname", { suffix: item(parts, -1) }); // after `""`, which tree-sitter-cpp reads
+      // apart
     }
     return new _Node("operatorname", { operator: ALTERNATIVES.get(parts.join("")) ?? parts.join("") });
   }
@@ -1191,7 +1189,7 @@ class Converter extends C._Converter {
     let node = this.field(ts, "declarator");
     while (node !== null && ["abstract_pointer_declarator", "abstract_reference_declarator"].includes(node.type)) {
       wrappers.push(node);
-      node = this.named(node).length > 0 ? item(this.named(node), -1) : null;
+      node = item(this.named(node), -1); // the function's declarator, at last
     }
     let declarator: _Node | null = null;
     for (const w of [...wrappers].reverse()) {
@@ -1441,17 +1439,20 @@ class Converter extends C._Converter {
     return new _Node("explicitinstantiation", { extern: this.pre.extern.has(this.local(ts)), declaration });
   }
 
+  /** A friend declaration, a member's: C++ rejects one outside a class, `template <class T> friend class F;`,
+   * which tree-sitter-cpp reads. */
   friend(ts: TS): _Node {
+    if (!this.member_context) throw new _Invalid(ts.type);
     const inner = this.named(ts);
     if (inner.length > 0 && ["declaration", "function_definition", "field_declaration"].includes(inner[0]!.type)) {
-      const made = this.member_context ? this.convert_member(inner[0]!) : this.convert(inner[0]!);
+      const made = this.convert_member(inner[0]!);
       made.specifiers = [new _Node("declspecifier", { keyword: "friend" }), ...made.specifiers];
       return made;
     }
     const key = ts.children.find((c) => ["class", "struct", "union"].includes(c.type))?.type ?? null;
     const specifier = key !== null ? new _Node("classspecifier", { key, name: this.name(item(inner, 0)) }) : (
       item(this.specifier(item(inner, 0)), 0));
-    return new _Node(this.member_context ? "memberdeclaration" : "simpledeclaration", { specifiers: [
+    return new _Node("memberdeclaration", { specifiers: [
       new _Node("declspecifier", { keyword: "friend" }), specifier] });
   }
 
