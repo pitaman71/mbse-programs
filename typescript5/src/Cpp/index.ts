@@ -18,6 +18,7 @@ import { Builders } from "@mbse/schemas/Framework";
 import * as C from "../C/index.js";
 import * as Statements from "./Statements.js";
 
+export * as Check from "./Check.js";
 export * as Definitions from "./Definitions.js";
 export * as Parse from "./Parse.js";
 export * as Print from "./Print.js";

@@ -562,7 +562,8 @@ function prepare(text: string, root: TS, source: _Source): [string, _Prepared] {
   };
 
   const named = (start: number, end: number): void => {
-    for (let p = start; p < end; p++) chars[p] = written[p] === "\n" ? "\n" : "_";
+    for (let p = start; p < end; p++) chars[p] = "_"; // one name, though it spans lines: lines are counted in the text
+    // as written
   };
 
   const respell = (start: number, word: string, spelled: string): void => {
@@ -745,8 +746,7 @@ export function _gnu(tokens: Token[], braces: string[], i: number, found: _Prepa
 
 /** A directive's name, the word after its `#`: `` for the null directive. */
 export function _directive_name(line: string): string {
-  const match = /^(?:#|%:)[ \t]*([\p{L}\p{N}_]*)/u.exec(line);
-  return match !== null ? match[1]! : "";
+  return /^(?:#|%:)[ \t]*([\p{L}\p{N}_]*)/u.exec(line)![1]!; // a directive's line starts with one
 }
 
 // --- Literals ---
@@ -805,24 +805,15 @@ function units(body: string): bigint[] {
 }
 
 /** A hexadecimal floating literal's value, `0x1.8p3`, correctly rounded, as Python's `float.fromhex`; beyond the
- * largest, infinity (where Python's raises `OverflowError`). */
+ * largest, infinity (where Python's raises `OverflowError`): its digits times a power of two, exactly, rounded once,
+ * as JavaScript rounds a `bigint` or a decimal's text to a number. A power beyond any a number reaches is clamped, which
+ * changes no value: it gives zero or infinity still. */
 function fromhex(digits: string): number {
   const [, whole, fraction, exponent] = /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)[pP]([+-]?[0-9]+)$/.exec(digits)!;
-  let mantissa = BigInt(`0x0${whole}${fraction}`);
-  let scale = Number(exponent) - 4 * fraction!.length;
-  if (mantissa === 0n) return 0;
-  const top = mantissa.toString(2).length + scale; // the value is below 2 ** top, and at least 2 ** (top - 1)
-  const lowest = Math.max(top - 53, -1074); // the scale of the last bit a double keeps
-  if (lowest > scale) { // rounded to that bit, half to even
-    const shift = BigInt(lowest - scale);
-    const half = 1n << (shift - 1n);
-    const rest = mantissa & ((1n << shift) - 1n);
-    mantissa >>= shift;
-    if (rest > half || rest === half && (mantissa & 1n) === 1n) mantissa += 1n;
-    scale = lowest;
-  }
-  if (top > 1024) return Infinity;
-  return scale < -1022 ? Number(mantissa) * 2 ** -1022 * 2 ** (scale + 1022) : Number(mantissa) * 2 ** scale;
+  const mantissa = BigInt(`0x0${whole}${fraction}`);
+  const scale = Math.min(Math.max(Number(exponent) - 4 * fraction!.length, -1200 - 4 * (whole! + fraction!).length),
+    1100);
+  return scale >= 0 ? Number(mantissa << BigInt(scale)) : Number(`${mantissa * 5n ** BigInt(-scale)}e${scale}`);
 }
 
 /** A number's literal: its value, an int or a float, its spelling, and what the spelling encodes. `_Invalid` for one
@@ -830,7 +821,7 @@ function fromhex(digits: string): number {
 function number(text: string): _Node {
   const floating = fullmatch(_FLOATING, text);
   const integer = INTEGER.exec(text);
-  if (integer !== null && (floating === null || !integer[2] || SUFFIXES.integer.test(integer[2]))) {
+  if (integer !== null) { // an integer's spelling is no floating literal's: no suffix holds a `.` or an exponent's digits
     const digits = integer[1]!.replaceAll("'", "");
     const suffix = integer[2]!;
     const base = new Map([["0x", 16n], ["0X", 16n], ["0b", 2n], ["0B", 2n]]).get(digits.slice(0, 2))
@@ -915,9 +906,9 @@ export function _write(value: any): any {
 }
 
 /** The identifier's declarator within `declarator`; None within an abstract one. */
-export function _identifier(declarator: _Node | null | undefined): _Node | null {
+export function _identifier(declarator: _Node | null | undefined): _Node | null | undefined {
   while (!none(declarator) && declarator!.branch !== "iddeclarator") declarator = declarator!.declarator;
-  return declarator ?? null;
+  return declarator;
 }
 
 /** Whether a declarator is, within its parentheses, the identifier it declares. */
@@ -1217,7 +1208,7 @@ export class _Converter {
     try {
       return new _Node("directive", { line, directive: _Converter.pragma(this.part_expression(start, end)) });
     } catch (thrown) {
-      if (!(thrown instanceof _Invalid)) throw thrown;
+      (thrown as _Invalid).kept(); // what else it throws, a fault of the converter's, throws
       return new _Node("error", { line, text: this.origin.slice(this.shift + at, this.shift + end + 1) });
     }
   }
@@ -1267,7 +1258,7 @@ export class _Converter {
         if (span !== undefined) label.last = this.part_expression(...span);
       }
     } catch (thrown) {
-      if (!(thrown instanceof _Invalid)) throw thrown;
+      (thrown as _Invalid).kept(); // what else it throws, a fault of the converter's, throws
       return [[this.new_(ts, "error", { text: this.written(ts), body: [statement, ...held].filter((s) => s) })], i];
     }
     return [[label, ...held], i];
@@ -1793,7 +1784,7 @@ export class _Converter {
       declarator: this.declarator(this.require(ts, "declarator")) });
     const binder = _binder(made.declarator);
     const named = _identifier(made.declarator);
-    if (binder.branch !== "functiondeclarator" || named === null || !none(named.asm)) throw new _Invalid(ts.type);
+    if (binder.branch !== "functiondeclarator" || none(named) || !none(named!.asm)) throw new _Invalid(ts.type);
     made.declarations = this.named(ts).filter((c) => c.type === "declaration").map((c) => this.declaration(c));
     made.body = this.block(this.require(ts, "body"));
     return made;
@@ -1939,9 +1930,8 @@ export class _Converter {
     try {
       if (quote === "'") codes = units(body);
       else value = _unescape(body);
-    } catch (thrown) {
-      if (!(thrown instanceof RangeError)) throw thrown;
-      throw new _Invalid(text);
+    } catch {
+      throw new _Invalid(text); // an escape of no character, `\x`, or beyond Unicode's last, `\U00110000`
     }
     if (quote === "'") {
       let code = 0n;
