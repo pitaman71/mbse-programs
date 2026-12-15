@@ -64,8 +64,9 @@ npm run conformance           # regenerate ../conformance/typescript5
 | `58_CppConformance.ipynb` | XCONF | 2 | as in Python, from this side |
 | `59_CppDefinitions.ipynb` | XDEF | 9 | as in Python, anchors compared by `equals` and keyed by their text |
 | `60_CppCheck.ipynb` | XCHK | 11 | as in Python, an edition given as `[23]`; a branch a union lacks refused with `TypeError`, mbse-schemas' own difference, where Python's `AttributeError` is |
+| `61_SystemVerilogParse.ipynb` | SVPRS | 16 | as in Python, reading through the Python implementation, the store given to `parse` and the reading options `includePaths` and `defines`; each case reads its texts together where its assertions allow, one source text holding each in turn, read once, its items divided among the texts by the line each begins on; SVPRS-16 runs the reader itself and reads its transaction through `parse`, the `ParseError` it throws for the reader's error, the `TypeError` of a call without a store, and the `Error` of an interpreter that cannot run, where Python's runs `read.respond` |
 
-Total: 401 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
+Total: 417 cases, with the same IDs in the same order in both implementations. 0.3's suites, 224 cases, are set aside
 while the port brings each language over, as in Python: `run-notebooks.ts` skips them (`SET_ASIDE`), `tsconfig.json`
 and `c8` leave out their code.
 
