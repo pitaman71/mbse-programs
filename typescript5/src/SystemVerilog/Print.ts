@@ -276,7 +276,7 @@ export class Printer {
   }
 
   /** Invalid syntax, `Programs.SystemVerilog.Error`: its text as written, its first line at `level` and the others as
-   * the source wrote them. */
+   * the source wrote them; an empty text where it has none. */
   error(node: _R, level: number): string[] {
     return Printer.error_text(_text(node), level);
   }

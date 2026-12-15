@@ -25,7 +25,8 @@ Decided by the agent where the port left it open, each *(agent)*:
   given, within the caller's transaction; `print_module`, given the store and a path, reads within one of its own.
 - **Every kind prints** (`KINDS`), and the language's `Error`. A kind not listed is refused, TypeError.
 - **Invalid syntax prints as written**: an `Error`'s text, its first line at its level and the others as the source
-  wrote them, and nothing for the items recovered within it, which its text holds already.
+  wrote them, and nothing for the items recovered within it, which its text holds already; an `Error` with no text,
+  an empty text.
 - **`#1step`**, a `DelayControl` whose `step` is set, prints `#1step`.
 """
 
@@ -239,8 +240,8 @@ class Printer:
 
     def error(self, node: _R, level: int) -> list[str]:
         """Invalid syntax, `Programs.SystemVerilog.Error`: its text as written, its first line at `level` and the others
-        as the source wrote them."""
-        return self.error_text(node.text, level)
+        as the source wrote them; an empty text where it has none."""
+        return self.error_text(node.text or "", level)
 
     def attributed(self, node: _R, level: int) -> list[str]:
         """An item or a statement with its attributes, which start its first line."""
