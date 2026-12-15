@@ -5,8 +5,8 @@
   },
   "mbse-expressions": {
     "repository": "git@github.com:pitaman71/mbse-expressions.git",
-    "commit": "6da6a7ad3a821fb6c6fa283a2d9d50a683273603",
-    "version": "0.18.1"
+    "commit": "c37136a054a289b2ca8c41f3a9358cc129965a00",
+    "version": "0.18.3"
   },
   "mbse-schemas": {
     "repository": "git@github.com:pitaman71/mbse-schemas.git",

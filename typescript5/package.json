@@ -24,6 +24,10 @@
     ".": "./src/index.ts",
     "./Framework": "./src/Framework/index.ts",
     "./Framework/*": "./src/Framework/*.ts",
+    "./C": "./src/C/index.ts",
+    "./C/*": "./src/C/*.ts",
+    "./Cpp": "./src/Cpp/index.ts",
+    "./Cpp/*": "./src/Cpp/*.ts",
     "./Ccpp": "./src/Ccpp/index.ts",
     "./Ccpp/*": "./src/Ccpp/*.ts",
     "./Python": "./src/Python/index.ts",
@@ -62,6 +66,7 @@
   "dependencies": {
     "@mbse/expressions": "file:../../mbse-expressions/typescript5",
     "@mbse/schemas": "file:../../mbse-schemas/typescript5",
+    "tree-sitter-c": "0.24.1",
     "tree-sitter-cpp": "0.23.4",
     "tree-sitter-python": "0.25.0",
     "tree-sitter-typescript": "0.23.2",

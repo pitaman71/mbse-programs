@@ -81,7 +81,7 @@ grammar clauses did not check either: a parameter without a declarator is the on
   a member declaration may, and holds statements in its `body`, each of which is checked as one *(agent)*;
 - terms: each term a statement or a part holds, as its dialect validates it (`C`'s, `C Types`' or `C Preprocessor`'s
   `DIALECT.validate`, each reading the others); a helper a statement holds alone (a specifier, a declarator, an
-  attribute specifier), by its own checks (`C.Expressions.Kinds.problems`: an identifier's spelling, a literal's
+  attribute specifier), by its own checks (`C.Expressions.Expressions.problems`: an identifier's spelling, a literal's
   value) and its terms as their dialect validates them. The names a term refers to are taken as bound *(agent)*:
   binding them is the unit's, which `Definitions` resolves, not a term's. What depends on the target is deferred,
   below.
@@ -107,7 +107,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from mbse.Expressions.C.Expressions import Domains, Expressions as CExpressions, Kinds
+from mbse.Expressions.C.Expressions import Domains, Expressions as CExpressions
 from mbse.Expressions.C.Preprocessor import Expressions as CPreprocessor
 from mbse.Expressions.C.Types import Expressions as CTypes
 from mbse.Expressions.Arm import AAPCS64
@@ -406,7 +406,7 @@ def _term_problems(value: Any, tag: str, record: Any) -> list[str]:
     its dialect validates it; a helper's, its own checks, and its terms' as their dialect validates them."""
     if Terms.is_term(value):
         return _validated(value)
-    own = Kinds.problems(Terms.node(tag, record), Domains.Types(record, "C.Expressions"))
+    own = CExpressions.problems(Terms.node(tag, record), Domains.Types(record, "C.Expressions"))
     return own + [problem for term in _terms(record, _STATEMENTS) for problem in _validated(term)]
 
 

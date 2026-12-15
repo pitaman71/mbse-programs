@@ -58,8 +58,8 @@ declaration needs none *(agent: C's rule, C99's, is no rule of C++)*. Invalid sy
 keeps it and validation reports it: each `Programs.Cpp.Error`, `invalid syntax '<its text>'`, located at the error;
 an `error` or `missing` term as its dialect validates it. Terms: each term a statement or a part holds, as its dialect
 validates it (`Cpp`'s, `Cpp Types`' or `C Preprocessor`'s `DIALECT.validate`); a helper a statement holds alone, by its
-own checks (`C.Expressions.Kinds.problems`, in C++) and its terms as their dialect validates them; the names a term
-refers to taken as bound, binding being `Definitions`'.
+own checks (`C.Expressions.Expressions.problems`, in C++) and its terms as their dialect validates them; the names a
+term refers to taken as bound, binding being `Definitions`'.
 
 **The ABI is applied last**, as for C. As the user decided, "Of course C and C++ need a ABI, but if we can model
 programs in an abi-agnostic form and apply the ABI at the last minute, that would be advantageous". A program names no
@@ -79,7 +79,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
-from mbse.Expressions.C.Expressions import Domains, Kinds
+from mbse.Expressions.C.Expressions import Domains, Expressions as CExpressions
 from mbse.Expressions.C.Preprocessor import Expressions as CPreprocessor
 from mbse.Expressions.Cpp.Expressions import Expressions as CppExpressions
 from mbse.Expressions.Cpp.Types import Expressions as CppTypes
@@ -210,7 +210,7 @@ def _term_problems(value: Any, tag: str, record: Any) -> list[str]:
     its dialect validates it; a helper's, its own checks, in C++, and its terms' as their dialect validates them."""
     if Terms.is_term(value):
         return _validated(value)
-    own = Kinds.problems(Terms.node(tag, record), Domains.Types(record, "Cpp.Expressions"),
+    own = CExpressions.problems(Terms.node(tag, record), Domains.Types(record, "Cpp.Expressions"),
                          CppExpressions.SUFFIXES, CppExpressions.PREFIXES, "C++")
     return own + [problem for term in _terms(record, _HOLDERS) for problem in _validated(term)]
 
