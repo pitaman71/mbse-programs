@@ -345,8 +345,10 @@ first. Each stage passes both gates at 100% with the corpora regenerated, in the
    values](#stage-3-the-whole-tree-as-values)): `Python3` reworked to values; mbse-expressions' open unions for the
    terms that hold statements; then `TypeScript5` and the transpiler.
 4. **`C` and `Cpp`**, each covering its standards ([Stage 4: C and Cpp](#stage-4-c-and-cpp)).
-5. **`SystemVerilog`** (Verilog its subset), and the exchange from Python to TypeScript.
-6. **Tutorials, skill, README, EQUIVALENCE; release.** Then mbse-codegen-python. The version is 0.4.0 from stage 2,
+5. **`SystemVerilog`** (Verilog its subset), and the exchange from Python to TypeScript ([Stage 5:
+   SystemVerilog](#stage-5-systemverilog)).
+6. **Tutorials, skill, README, EQUIVALENCE; release** ([Stage 6](#stage-6-tutorials-skill-readme-equivalence-release)).
+   Then mbse-codegen-python. The version is 0.4.0 from stage 2,
    which brings the new API, as the user decided ("bump the verion and no need to add 'dev' as a suffix").
 
 ## Stage 2, Python3: the design (for review, 2026-11-16)
@@ -555,6 +557,212 @@ class's member declarations (`members`, which their `body: bool` only marked).
 The stage builds, in order: mbse-expressions' open unions for the C family (both implementations, a release); then
 `Programs.C` (statements, parse, print, definitions, standards, check, a C corpus source); then `Programs.Cpp` over it;
 each with its suites at 100%.
+
+## Stage 5: SystemVerilog
+
+One language, `Programs.SystemVerilog`, a singleton by name, the whole tree values, as stage 3 decided. It covers
+Verilog as its subset, as the user decided: "yes keep verilog as a subset of systemverilog, presuming that is how the
+standards are partitioned" (IEEE 1800-2009 merged IEEE 1364 into IEEE 1800). Its expressions are the terms of
+mbse-expressions' SystemVerilog family, six dialects (`Expressions`, `Types`, `Patterns`, `Assertions`, `Constraints`
+and `Preprocessor`), complete to IEEE 1800-2023 ([CAP-231: the SystemVerilog expression dialect,
+complete](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-231.md)). Its native parser is slang,
+through `pyslang` 12.0.0, the language's reference front end
+([CAP-044: Verilog and SystemVerilog read by slang](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-044.md)),
+which runs in Python only. This section designs the stage for review; nothing in it is built.
+
+**What the settled patterns make of it.** Each point below applies a decision of stages 2 to 4 as C's and C++'s
+modules apply it; where a point needs a choice those decisions do not make, it names the decision below that makes it.
+
+- **Modules**: `mbse.Programs.SystemVerilog` and `@mbse/programs/SystemVerilog`, each with `Statements`, `Standards`,
+  `Parse`, `Print`, `Definitions` and `Check`, and with `INSTALLS` and `store()` in the package, as `C` has them.
+- **Statements**: a source file, `Programs.SystemVerilog.SourceText`, is a `Programs.Framework.File` that the workspace
+  owns by its path, and it holds its tree as one value, its `items`. The language defines the kinds of 0.3's
+  `Verilog/Syntax.py` that mbse-expressions' six dialects do not hold, with 0.3's names and its properties in source
+  order. The dialects' completeness data (`grammars/systemverilog-slang.json` in mbse-expressions) divides slang's
+  syntax kinds between the two repositories, each kind left to mbse-programs with its reason. Of 0.3's 283 kinds,
+  about 118 are now kinds or helpers of the dialects, its six literal kinds among them, and about 165 stay here: 65
+  items, 32 statements, 9 ports, 5 production items of a `randsequence`, 6 coverage bin selections, 4 timing controls,
+  2 connections and about 40 parts that hold no statement. Each item and statement kind refines
+  `Programs.Framework.Statement`, as C's declarations do, and is tagged by its name in lower case. Which unions hold
+  them is decision 5.
+- **Clauses**: a part of a statement that only that statement holds, and that holds statements, refines
+  `Programs.Framework.Clause` ([VOC-032: clause](https://github.com/pitaman71/mbse-basis/blob/main/docs/VOCABULARY.md#VOC-032)):
+  the items of a `case` statement (`case inside` and `case matches` among them) and of a generate `case`, the items
+  of a `randcase`, and the productions of a `randsequence` *(agent)*.
+- **Parts that hold no statement** are value objects of what holds them: ports, parameter assignments, declarators,
+  connections, clocking items, modport items and the parts of a specify block, among others.
+- **Terms**: an expression is an `Expressions.SystemVerilog.Expressions.Term`; a data type, a pattern, a sequence or a
+  property, and a constraint block's items are terms of `Types`, `Patterns`, `Assertions` and `Constraints`; a name is
+  `Expressions.SystemVerilog.Expressions.Identifier`; and an event control is the `Assertions` helper `EventControl`.
+  A gap in a dialect is fixed in mbse-expressions, never by schema extension here
+  ([CAP-226: complete expression dialects](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-226.md#decided)).
+- **Directives and comments**: a directive where items or statements are listed is an item or a statement,
+  `Directive`, which holds the `Preprocessor` term, as stage 4 decided for C ("3(a)"); a comment there is a `Comment`.
+  Within a constraint block, directives and comments are the `Constraints` terms that the dialect already lists.
+- **The crossover**: SystemVerilog's expression grammar holds statements in one place only, a conditional directive's
+  branches where the directive stands among items or statements. The rule "the crossover should be modeled as a
+  property of T_A" applies there, and mbse-expressions does not yet provide the open union it needs (the gap, below).
+  An assertion's action block, a `constraint` declaration's items and a property's or a sequence's declaration hold
+  terms; they are no crossover.
+- **Invalid syntax is kept, never raised** (Decided, 5): `Programs.SystemVerilog.Error`, refining
+  `Programs.Framework.Error`, stands where an item or a statement stands wherever slang skipped tokens or a missing
+  token makes the construct invalid, with the items and statements recovered within it; within an expression, the
+  dialect's `error` and `missing` terms stand. What the model cannot hold is kept as written in the same way, where 0.3
+  refused it: a macro usage that does not expand to a whole expression, protected text, and a form that slang accepts
+  and IEEE 1800 rejects. `ParseError` is raised only for text that is no text.
+- **Parse**: `parse(text, path)` gives the transaction's callback, one upsert of the file by its path, as C's does,
+  with 0.3's reading options, `include_paths` and `defines` ([Equivalence of the
+  implementations](../../EQUIVALENCE.md#deliberate-differences), "Verilog's reading options"). `Parse` reads
+  SystemVerilog's expressions too, since mbse-expressions leaves its `FromText` to mbse-programs (CAP-226, "The model
+  and printers here, the parsers mbse-programs'"). Its docstring enumerates each place where slang 12 departs from
+  IEEE 1800, with how `Parse` handles it, by the rule of
+  [CAP-026: Python, TypeScript and C and C++ read as written](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-026.md#decided).
+  Lines are counted in code points, as 0.3's reader counts them. slang runs the preprocessor: it expands each macro and
+  parses only the branch of a conditional that `defines` selects, and it keeps each skipped branch as text, which
+  `Parse` writes as the `Preprocessor`'s `disabledtext`. So a skipped branch has no tree, and `Definitions` binds no
+  name in it, unlike C's definitions, which bind every branch.
+- **Print**: `print_module`, `print_file` and `print_statement`, in 0.3's layout
+  ([CAP-086: programs printed](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-086.md), Printing
+  Verilog). mbse-expressions' family printer (`SystemVerilog.Expressions.Text.Printer`) writes the terms, and `Print`
+  extends it with items and statements. Every kind prints, and invalid syntax prints as written.
+- **Definitions**: `define`, `define_file`, `referents`, `Anchor` and `Program`, as C's, with 0.3's IEEE 1800 scopes
+  and entities ([CAP-087: definitions resolve names](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-087.md),
+  Verilog definitions), each anchor a place in the file's value. A package's and a class's names are qualified with
+  `::`, and a design unit's and a block's with `.`, as 0.3 qualifies them.
+- **Standards and Check**: `Programs.SystemVerilog` covers its editions as data, each by its designation and holding
+  its kinds by membership (`ONLY`), with its grammar clauses
+  ([CAP-268: standards as tagged data](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-268.md#decided)),
+  from 0.3's `SINCE` and `FEATURES`; `Standards.prepare(store)` writes them and the dialects' own. `check(store, path,
+  edition)` and `validate(store, path)` are C's; `validate`'s rules are the rules of 0.3's kinds' `check()` methods,
+  and each term is validated by its dialect. No ABI is named: no ABI dialect covers SystemVerilog, and its dialect
+  defines its domains as IEEE 1800's built-in data types. Which editions, and how `check` names one, is decision 2.
+- **Corpus**: `conformance/sources/systemverilog2023.sv`, which includes `defs.svh`, written by each implementation as
+  the frame of its parse (`systemverilog2023.json`) and as its print (`systemverilog2023.sv`), byte-identical in both
+  (Decided, "The corpora as frames").
+- **Suites**, the same case IDs in the same order in both languages, numbered after stage 4's as C's are ordered:
+  `61_SystemVerilogParse` (SVPRS), `62_SystemVerilogPrint` (SVPRT), `63_SystemVerilogConformance` (SVCONF),
+  `64_SystemVerilogDefinitions` (SVDEF) and `65_SystemVerilogCheck` (SVCHK) *(agent: the prefix `SV`)*.
+- **Equivalence**: `docs/EQUIVALENCE.md` takes the stage's rows, as each stage's commit wrote its own: the import paths,
+  reading SystemVerilog for TypeScript (decision 1), the reading options, the forms of an edition, and the anchors.
+
+**0.3's code and tests, and what each becomes.**
+
+| 0.3 | Lines (Python / TypeScript) | Becomes |
+|---|---|---|
+| `Verilog/Syntax` | 3,177 / 4,289 | `Statements`, the kinds that stay, as schemas in an install; `Standards`, from `SINCE` and `FEATURES`, as data. Categories, `Language` and `LANGUAGE.Builders` go (Decided, 5); the kinds' `check()` methods become `Check.validate`'s rules |
+| `Verilog/_Reader` | 2,250 / none | `Parse`: slang's tree read into items, statements and the dialects' terms, written through the builders; each refusal becomes invalid syntax kept |
+| `Verilog/read`, `Verilog/_Reader.ts` | 37 / 41 | the exchange to TypeScript, as decision 1 settles it |
+| `Verilog/_Printer` | 1,568 / 1,614 | `Print`, for items and statements alone: mbse-expressions' `Text` modules write the terms |
+| `Verilog/Definitions` | 705 / 766 | `Definitions`, each anchor a place in the file's value |
+| `_Standard`, `Verilog2005`, `SystemVerilog2017`, `SystemVerilog2023` | 101 / 94 | `Standards` and `Check.check`; a standard's own `parse` and `print` go, as `C`'s did |
+| `Bridges/Verilog` | 357 / 389 | dropped: "the bridges go" (Decided, 7, 8 and 9) |
+| VLG, 22 cases | | SVCHK: editions, each kind's own rules, identifiers. VLG-01, on categories and the grammar, is dropped, as the schemas hold it |
+| VLGRD, 31 cases | | SVPRS. VLGRD-10 and VLGRD-11, on errors and refusals, become invalid syntax kept; VLGRD-13 becomes the exchange's case |
+| VLGPRT, 25 cases | | SVPRT. VLGPRT-05, on printing that validates and checks, becomes SVCHK's case that printing writes whatever the store holds |
+| VLGDEF, 20 cases | | SVDEF |
+| BRV, 7 cases | | dropped with the bridge |
+| CONF's Verilog files | | SVCONF |
+| tutorial 9, "Constraints in hardware" | | stage 6 |
+
+mbse-programs' own gaps that mbse-expressions' stage 6 recorded
+([CAP-094: every construct of Verilog's and SystemVerilog's standards](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-094.md#open-questions))
+are fixed in this stage's `Parse`: an `AnonymousProgram` is read; `randomize(null)`, and `randomize` arguments that are
+no identifiers, are read; a parenthesized property that holds a match list is read, or kept as invalid syntax where
+IEEE 1800 rejects it; and a pattern's parentheses are read as the `Patterns` kind `parenthesizedpattern`. The
+remaining open question of [CAP-086: programs printed](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-086.md#open-questions),
+nested event parentheses, is settled by the dialect's shape: the `Assertions` helper `EventControl` holds its events as
+one list, so `@((a) or b)` is read and printed as `@(a or b)`, a normalization of the kind 0.3 makes of `,` between
+events.
+
+**What mbse-expressions must provide.** At 0.18.3, as pinned, it provides the six dialects in both languages: their
+schemas and installs; `define`s recording IEEE Std 1364-1995, 2001 and 2005 and IEEE Std 1800-2005, 2009, 2012, 2017
+and 2023 as editions, with the kinds each has and the grammar clauses each allows; each dialect's validation
+(`DIALECT.validate`); the family's printer, byte-identical in both languages; the binders' scopes, which `Definitions`
+reads; and the completeness data that divides slang's 533 syntax kinds, 229 mapped to the dialects and 304 left to
+mbse-programs, each with its reason, which is the inventory of `Statements`. It leaves reading SystemVerilog text to
+this repository, by design. One gap is reported, not designed around here
+([PRI-032: a sibling's gap is reported, not worked around](https://github.com/pitaman71/mbse-basis/blob/main/docs/PRINCIPLES.md#PRI-032)):
+
+- **No open union for a conditional directive's lines.** The `Preprocessor`'s `IfdefDirective` holds its branches'
+  items in `items` and `alternative`, and its `ElsifDirective` in `items`, each a container of `Constraints` terms. No
+  property of either is typed by an open union that mbse-programs extends and that the dialect declares a boundary
+  (`Terms.boundaries`), as `Expressions.C.Preprocessor.Group` is for C and C++. So a conditional directive that stands
+  among items or statements cannot hold them, as the crossover rule and stage 4's "3(a)" require. It is to be fixed in
+  mbse-expressions, in both implementations and a release, before `Parse` is built, as stage 4's open unions were; the
+  shape of the fix is mbse-expressions' to propose.
+
+Also reported, as wording to correct there: the dialects' docstrings and the completeness data's reasons say that
+mbse-programs holds a statement or an item "as an owned reference object", which stage 3 superseded.
+
+**Reading for TypeScript.** Python's `Parse` gives a transaction, and a frame only witnesses a program, so what crosses
+from Python to TypeScript, under decision 1's (a), is the transaction: the reader writes it with mbse-schemas'
+`Plain.ToPlain(store).Transaction`, and TypeScript's `Parse` reads it with `Plain.FromPlain(store).Transaction`, which
+mbse-schemas has in both languages, and executes it in the caller's store, which holds the same installs. The reader
+answers with that transaction, or with the message of a `ParseError` for text that is no text, located by line and
+column; the interpreter is found as 0.3 finds it (`MBSE_PROGRAMS_PYTHON`, or the virtual environment of `python3`).
+
+**Decisions for the user.**
+
+1. **How TypeScript reads SystemVerilog.** (a) The exchange: TypeScript's `Parse` runs Python's reader in a
+   subprocess and executes the transaction that it answers with, as above, a deliberate difference that `EQUIVALENCE`
+   lists, as 0.3's "Reading Verilog" is listed; TypeScript's suites then need Python's environment, as 0.3's do. (b)
+   slang built for JavaScript, such as a WebAssembly build: none is pinned or known to this design, so one would have to
+   be found or made, and kept at the same slang version. (c) A tree-sitter grammar of SystemVerilog in both
+   implementations, as the other languages are read: it gives up slang, its departures to be enumerated anew, and the
+   met status of [CAP-044](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-044.md) and
+   [CAP-094](https://github.com/pitaman71/mbse-basis/blob/main/docs/capabilities/CAP-094.md). (d) TypeScript reads no
+   SystemVerilog text: it prints, defines and checks the trees that a store holds, and its corpus suite reads Python's
+   frames. *Recommended: (a). It is what 0.3 and CAP-044's agent decision do, it keeps one reader and therefore the
+   same trees and errors in both, and it needs no new mechanism.*
+2. **Which editions, and how `check` names one.** (a) mbse-expressions' eight, IEEE Std 1364-1995 to IEEE Std
+   1800-2023, as stage 4 took C's and C++'s from their dialects. (b) 0.3's three, Verilog-2005, SystemVerilog-2017
+   and SystemVerilog-2023. An edition is named by its common name (`"SystemVerilog-2023"`) or its designation (`"IEEE
+   Std 1800-2023"`), as C's are. A number alone, as C's `(23,)`, would be ambiguous, since 2005 is a year of both IEEE
+   1364 and IEEE 1800; so either (i) the names alone are accepted, or (ii) a pair of the standard's number and year,
+   `(1800, 2023)`, is accepted too. *Recommended: (a) and (ii); (a) follows the pattern, and (ii) keeps the three forms
+   each other language accepts.*
+3. **Which keywords `parse` reads with.** slang reads Verilog's keywords or SystemVerilog's by a language version
+   (pyslang 12's `LanguageVersion`: `v1364_2005`, `v1800_2017`, `v1800_2023`), and honors `` `begin_keywords `` in the
+   text. (a) Every text is read as IEEE 1800-2023, as 0.3 reads it, and as C's `parse` takes no edition: a Verilog text
+   that names something `logic` is invalid syntax, kept, unless it opens with `` `begin_keywords "1364-2005" ``, as IEEE
+   1800 prescribes. (b) `parse` takes an edition, mapped to slang's nearest language version, a parameter that no other
+   language's `parse` has. *Recommended: (a); (b) can be added later without changing (a)'s results.*
+4. **Directives where no items or statements are listed.** A conditional directive within a port list, a parameter
+   list, a struct's members or an enumeration's members is common in real code. 0.3 refuses it. (a) It is kept as
+   invalid syntax, an `Error` or an `error` term holding the text, as C's `Parse` keeps a conditional that splits a
+   construct (its 41). (b) Each such list takes directives as C's struct members do (`MemberGroup`), by branches of the
+   language's own unions where the list is mbse-programs', and by mbse-expressions' unions where it is a dialect's.
+   *Recommended: (a) in this stage, (b) as a further capability, listed under CAP-094's open questions.*
+5. **Which unions hold items and statements.** 0.3 has one category of items, which every list of items holds, and a
+   list of statements, which a function's body mixes with items. (a) As 0.3: one union `Item`, one `Statement`, and a
+   body holding either; where an item may stand stays a rule of `validate` wherever 0.3's kinds check it. (b) One union
+   for each context of IEEE 1800's grammar (a module's, an interface's, a program's, a package's, a class's, a
+   checker's, a generate region's, a clocking block's, a covergroup's), so that the schemas refuse a misplaced item on
+   write, as C's `Member` and `Statement` do. *Recommended: (a); it keeps 0.3's shapes, which the corpus and the cases
+   already cover, and (b) can refine it later.*
+6. **Included files.** (a) As 0.3: an `` `include `` directive is kept in the including file's tree, and what the
+   included file contributes is not part of that tree and is not stored. (b) Each included file is read into the
+   workspace as a `File` of its own, by its path. *Recommended: (a); (b) is a further capability.*
+7. **When 0.3's Verilog code goes.** (a) It stays set aside with the rest of 0.3's code, as stages 2 to 4 left theirs,
+   until one stage removes all of it. (b) Stage 5 removes `Verilog`, `Bridges/Verilog` and their suites. *Recommended:
+   (a), as the earlier stages did.*
+
+**The stage builds, in order**: mbse-expressions' open union for a conditional directive's lines (both
+implementations, a release), and its re-pin; then `Programs.SystemVerilog` in Python (`Statements`, `Standards`,
+`Parse`, `Print`, `Definitions`, `Check`, the corpus), each suite at 100%; then TypeScript (the exchange, as decision 1
+settles it, and the same modules but `Parse`'s reading), with the corpus byte-identical, `EQUIVALENCE` and both test
+plans. Its size, roughly: about 165 kinds; in Python about 6,000 to 7,000 lines, against 0.3's 7,846 for Verilog, less
+what mbse-expressions now holds, and stage 4's 7,779 for C and C++; in TypeScript about 3,500 to 4,500 lines under
+(a), which has no parser of its own; and about 45 to 55 cases a language in five suites, ported from 0.3's 98.
+
+## Stage 6: tutorials, skill, README, EQUIVALENCE; release
+
+Stage 6 brings the rest over and releases. The nine case studies are rewritten in both languages to the stored trees,
+committed with their outputs: case study 6 writes frames rather than Reachable snapshots, and 8 and 9 use
+mbse-expressions' dialects directly, since the bridges go, with no `this`. The skill, `SKILL.md` and its references,
+is rewritten to the new API and copied into both packages. The README, `AGENTS.md` and `EQUIVALENCE.md` describe the
+languages as the port leaves them. The release is 0.4.0, tagged `v0.4.0` in both packages, and mbse-codegen-python
+ports after it.
 
 ## Risks
 
