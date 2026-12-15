@@ -1,7 +1,7 @@
 """Standards: the versions of Python 3 the language `Programs.Python3` covers, as data, the statement kinds each has,
 and its statements' grammar clauses, which each allows or forbids.
 
-As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#decided),
+As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#decided),
 question 4), each language is a singleton by name, owning its statement kinds, "its standards recorded as data, as for
 C and C++"; and a language "must correctly handle the closure of syntaxes across minor versions such as 3.11 - 3.14".
 This records them as mbse-expressions records its dialects' (mbse-basis [CAP-268: standards as tagged data](mbse:mbse-basis/docs/capabilities/CAP-268.md#decided)),

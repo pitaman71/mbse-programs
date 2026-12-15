@@ -12,7 +12,7 @@ its blocks, nested (stage 3's design, "the whole tree as values"). Its frame bin
 tree. `include_paths` are searched for `` `include `` files, and `defines` (`NAME` or `NAME=value`) are predefined
 macros, as 0.3's reader took them.
 
-As the port decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#stage-5-systemverilog)),
+As the port decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#stage-5-systemverilog)),
 the whole tree is values: items and statements are `Programs.SystemVerilog`'s kinds (`Statements`), value objects
 nested in the source text's `items`; expressions, data types, patterns, sequences and properties, constraints and
 directives are the terms of mbse-expressions' SystemVerilog family, nested values too, written through the builders

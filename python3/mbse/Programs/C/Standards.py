@@ -1,7 +1,7 @@
 """Standards: the editions of C the language `Programs.C` covers, as data, the statement kinds each has, and the
 grammar clauses each allows.
 
-As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#decided),
+As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#decided),
 question 4), each language is a singleton by name, owning its statement kinds, "its standards recorded as data, as for
 C and C++"; and, asked how C and C++ divide into major versions: "Maybe C11, C17, C23 Cpp17, cpp20, cpp23", C17 being
 C11's corrigenda, with no new syntax. Stage 4 takes them as mbse-expressions' C dialects have them, and this records
