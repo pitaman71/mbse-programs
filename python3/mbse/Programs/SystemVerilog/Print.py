@@ -619,13 +619,27 @@ class Printer:
         if kind == "foreachconstraint":
             head = self.t(value).split(")", 1)[0] + ")"  # `foreach (array[variables])`, as the family writes it
             return self.constraint_headed(pad + head, node.subterms["body"], level)
-        if kind in ("comment", "ifdefdirective", "includedirective", "definedirective", "undefdirective",
+        if kind == "ifdefdirective":  # its branches' constraints laid out as the declaration's, at its level
+            lines = [f"`{'ifndef' if node.attributes.get('negated') else 'ifdef'} {self.macro_condition(node)}"]
+            lines += self.constraint_items(list(node.lists["items"]), level, after=lines)
+            for branch in node.helpers.get("branches", ()):
+                lines.append(f"`elsif {self.macro_condition(branch)}")
+                lines += self.constraint_items(list(branch.many), level, after=lines)
+            if node.attributes.get("has_else"):
+                lines.append("`else")
+                lines += self.constraint_items(list(node.lists["alternative"]), level, after=lines)
+            return [*lines, "`endif"]
+        if kind in ("comment", "includedirective", "definedirective", "undefdirective",
                     "timescaledirective", "defaultnettypedirective", "otherdirective", "disabledtext"):
             text = self.t(value).split("\n")
             return [pad + text[0] if kind == "comment" else text[0], *text[1:]]
         if kind == "error":
             return self.error_text(self.t(value), level)
         return [pad + self.t(value) + ("" if self.t(value).endswith((";", "}")) else ";")]
+
+    def macro_condition(self, node: Any) -> str:
+        """A conditional directive's or its `` `elsif ``'s macro's name, or its condition."""
+        return self.p.spelling(node.helpers["name"]) if "name" in node.helpers else self.t(node.subterms["condition"])
 
     def constraint_headed(self, head: str, body: Any, level: int) -> list[str]:
         if self.p.node(body).kind == "constraintblock":

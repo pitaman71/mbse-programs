@@ -42,8 +42,8 @@ place where it reads otherwise than IEEE 1800-2023 is listed here, with how `par
    a sequence: kept as invalid syntax, an `error` term where an expression stands.
 2. **A `ParenthesizedPropertyExpr` holding a match list**, `(p, x = 1)`, which IEEE 1800 allows only of a sequence:
    kept as invalid syntax.
-3. **`ConditionalPattern` and `BadExpression`**, slang's own nodes for a condition with `matches` and for an
-   expression it could not read: the first is read as the condition it holds, the second is an `error` term.
+3. **`#1step` as a statement's delay**, `#1step ;`, which IEEE 1800 allows only of a clocking skew: kept as invalid
+   syntax, an `Error` where the statement stands.
 
 Decided here *(agent, for review)*:
 
@@ -81,15 +81,20 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Callable, Iterator, Sequence
-from typing import Any
+from typing import Any, cast
 
 import pyslang
 from pyslang import parsing, syntax
 
+from mbse.Expressions.SystemVerilog.Assertions import Expressions as SVAssertions
+from mbse.Expressions.SystemVerilog.Constraints import Expressions as SVConstraints
+from mbse.Expressions.SystemVerilog.Patterns import Expressions as SVPatterns
+from mbse.Expressions.SystemVerilog.Preprocessor import Expressions as SVPreprocessor
+from mbse.Expressions.SystemVerilog.Types import Expressions as SVTypes
 from mbse.Schemas.Framework import Schemas
 
 from ..Framework.Errors import ParseError
-from .Statements import CLAUSES, ITEMS, KINDS, LANGUAGE, ROWS, STATEMENTS
+from .Statements import KINDS, LANGUAGE
 
 __all__ = ["parse"]
 
@@ -111,9 +116,20 @@ _GATES = {"and", "nand", "or", "nor", "xor", "xnor", "buf", "not", "bufif0", "bu
           "pmos", "rnmos", "rpmos", "cmos", "rcmos", "tran", "rtran", "tranif0", "tranif1", "rtranif0", "rtranif1",
           "pullup", "pulldown"}
 _SKIPPED = ("SkippedTokens", "SkippedSyntax")
+_ENVIRONMENT = frozenset(("DiagCode(CouldNotOpenIncludeFile)",))
+"""What slang reports of what the text names but the reading does not hold, no invalid syntax: an included file the
+include paths do not hold, its directive kept as written."""
 _BASED = re.compile(r"([0-9][0-9_]*)?\s*'\s*([sS]?)([bBoOdDhH])\s*([0-9a-fA-FxXzZ?_]+)")
 _DIGITS = {"b": 1, "o": 3, "h": 4}
 _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"', "v": "\v", "f": "\f", "a": "\a"}
+
+
+_TERM = "Expressions.Framework.Term"
+_DIALECTS = {**dict.fromkeys(SVTypes.TAGS, "systemverilog_types"), **dict.fromkeys(SVPatterns.TAGS, "systemverilog_patterns"),
+             **dict.fromkeys(SVAssertions.TAGS, "systemverilog_assertions"),
+             **dict.fromkeys(SVConstraints.TAGS, "systemverilog_constraints"),
+             **dict.fromkeys(SVPreprocessor.TAGS, "systemverilog_preprocessor")}
+"""The branch of the framework's union of dialects a term is written to, by its tag, where it is not `Expressions`'."""
 
 
 class _Invalid(Exception):
@@ -207,9 +223,7 @@ def _scalar(value: Any) -> Callable[[Any], Any]:
 def _vector(text: str) -> _Node:
     """A based integer's term, from its spelling: an unsized one without `x`, `z` or `?` a `literal`, any other a
     `constant` of its bits."""
-    match = _BASED.fullmatch(text)
-    if match is None:
-        raise _Invalid(text)
+    match = cast(re.Match[str], _BASED.fullmatch(text))  # slang reads no other spelling of a vector
     size_text, signed, base, digits = match.group(1), bool(match.group(2)), match.group(3).lower(), match.group(4)
     separators = "_" in text
     digits = digits.replace("_", "").lower().replace("?", "z")
@@ -292,6 +306,8 @@ def _write(value: Any) -> Any:
             return visitor.as_value(write)
         if not isinstance(schema, Schemas.OfUnion.Data):
             return record(visitor)
+        if schema.name == _TERM:  # the framework's union of dialects (an `error` term's terms): the tag's dialect's branch
+            return getattr(visitor, _DIALECTS.get(tag, "systemverilog"))(write)
         return getattr(visitor, tag)(record)
 
     return write
@@ -316,19 +332,29 @@ class _Reader:
             if self.manager.isMacroLoc(token.location):
                 offset = self.location(token).offset
                 self.expansions[offset] = self.expansions.get(offset, 0) + 1
-        # what slang found wrong, by offset in the text: its errors and the tokens it skipped (a token it found missing
-        # is reported there; one it reports nothing of is an optional token left out, a default clocking block's name)
+        # what slang found wrong, by offset in the text: its errors, the tokens it found missing but names (where a
+        # name is missing, the name is read as invalid, and an optional one, a default clocking block's, is no error),
+        # and the tokens it skipped
         problems: set[int] = set()
+        self.spans: dict[tuple[int, int], list[tuple[int, int]]] = {}  # each skipped trivia's tokens, where written
         for diagnostic in tree.diagnostics:
             location = diagnostic.location
-            if diagnostic.isError() and location.buffer == self.buffer:
+            if diagnostic.isError() and location.buffer == self.buffer and str(diagnostic.code) not in _ENVIRONMENT:
                 problems.add(source.offset(location.offset))
+        written = 0  # where the last token written ends: a missing token is placed there, within what misses it
         for token in _tokens(tree.root):
-            for trivia in token.trivia:
-                if trivia.kind.name in _SKIPPED:
-                    problems.add(self.offset_of(token))
+            if token.isMissing and token.kind.name != "Identifier":
+                problems.add(written)
+            elif token.rawText and not self.manager.isMacroLoc(token.location) and self.main(token.location):
+                written = self.offset_of(token) + len(token.rawText)
+            for i, trivia in enumerate(token.trivia):
+                if trivia.kind.name in _SKIPPED:  # read now: pyslang's skipped tokens do not outlive their reading
+                    spans = [(self.offset_of(t), self.offset_of(t) + len(t.rawText)) for t in self.skipped_tokens(trivia)]
+                    self.spans[(self.offset_of(token), i)] = spans
+                    problems.update(start for start, _ in spans)
         self.problems = sorted(problems)
         self.consumed: set[int] = set()
+        self.cursor = 0  # where the comments the next trivia hold are looked for: after the last one read
         self.frames: list[list[Any]] = [[]]  # the items and statements read within each item being read
 
     # Positions
@@ -346,10 +372,11 @@ class _Reader:
         return self.offset_of(node if isinstance(node, parsing.Token) else node.getFirstToken())
 
     def end(self, node: Any) -> int:
-        """Where a node's text ends, past its last token written in the text."""
+        """Where a node's text ends, past its last token written in the text (a missing token, or a placeholder, is
+        written nowhere)."""
         end = self.at(node)
         for token in _tokens(node):
-            if not token.isMissing and self.location(token).buffer == self.buffer:
+            if token.rawText and not token.isMissing and self.location(token).buffer == self.buffer:
                 end = max(end, self.offset_of(token) + (len(token.rawText) if not self.manager.isMacroLoc(
                     token.location) else 0))
         return end
@@ -362,9 +389,7 @@ class _Reader:
 
     def new(self, at: Any, branch: str, **fields: Any) -> _Node:
         """A node of the kind `branch`, with the line where `at` starts if its kind has one."""
-        if branch in _LINED:
-            fields = {"line": self.line(at), **fields}
-        return _Node(branch, **fields)
+        return _Node(branch, line=self.line(at), **fields)
 
     def main(self, location: Any) -> bool:
         return location.buffer == self.buffer
@@ -399,7 +424,7 @@ class _Reader:
         if made is not None and not self.unconsumed(start, end, True):
             return made
         self.consume(start, end)
-        text = self.source.text[start:end]
+        text = self.source.text[start:end].rstrip()
         if terms:
             return _Node("error", text=text, terms=[])
         return self.new(node, "error", text=text, body=frame)
@@ -420,11 +445,7 @@ class _Reader:
         """An expression that is invalid syntax as a whole: an `error` term, its text as written, and the terms read
         within it."""
         start, end = self.at(node), self.end(node)
-        terms = []
-        try:
-            terms = self.recovered_terms(node)
-        except Exception:  # what slang recovered, shaped as no grammar rule is
-            terms = []
+        terms = self.recovered_terms(node)
         self.consume(start, end)
         return _Node("error", text=self.source.text[start:end], terms=terms)
 
@@ -459,22 +480,24 @@ class _Reader:
         self.listed.add(id(token))
         out: list[tuple[str, Any, Any]] = []
         line_ended = [token.location == self.start]  # the file's first token follows no token
-        at = self.offset_of(token)
 
-        def scan(trivia_list: Any, at_token: parsing.Token, offset: int) -> int:
-            for trivia in trivia_list:
+        def scan(trivia_list: Any, at_token: parsing.Token) -> None:
+            for index, trivia in enumerate(trivia_list):
                 kind = trivia.kind.name
                 raw = trivia.getRawText()
                 if kind == "EndOfLine":
                     line_ended[0] = True
                 elif kind in ("LineComment", "BlockComment"):
-                    out.append(("item", at_token, self.comment(raw, offset, not line_ended[0], terms)))
+                    found = self.source.text.find(raw, self.cursor)  # trivia carry no place: the text's next one
+                    self.cursor = found + len(raw)
+                    out.append(("item", at_token, self.comment(raw, found, not line_ended[0], terms)))
                 elif kind == "Directive":
                     directive = trivia.syntax()
                     first = directive.getFirstToken()
                     if not self.main(first.location):
                         continue
-                    offset = scan(first.trivia, first, offset)
+                    scan(first.trivia, first)
+                    self.cursor = max(self.cursor, self.end(directive))
                     name = directive.kind.name
                     if name in _CONDITIONALS:
                         out.append((_CONDITIONALS[name], directive, None))
@@ -482,23 +505,25 @@ class _Reader:
                         out.append(("item", directive, self.listed_directive(directive, terms)))
                     line_ended[0] = True  # a directive ends its line
                 elif kind in _SKIPPED:
-                    text = raw.strip()
-                    if text:
-                        out.append(("item", at_token, self.skipped(text, at_token, terms)))
-                offset += len(raw)
-            return offset
+                    out.append(("item", at_token, self.skipped(self.spans[(self.offset_of(at_token), index)], terms)))
 
-        scan(token.trivia, token, at - sum(len(t.getRawText()) for t in token.trivia))
+        scan(token.trivia, token)
         return out
 
-    def skipped(self, text: str, token: parsing.Token, terms: bool) -> _Node:
-        """Tokens slang skipped where an item, a statement or a constraint stands: invalid syntax of its own."""
-        self.consumed.add(self.offset_of(token))
+    @staticmethod
+    def skipped_tokens(trivia: Any) -> list[parsing.Token]:
+        """The tokens slang skipped, which a trivia holds, of tokens or of a syntax node."""
+        return list(trivia.getSkippedTokens())
+
+    def skipped(self, spans: list[tuple[int, int]], terms: bool) -> _Node:
+        """Tokens slang skipped where an item, a statement or a constraint stands, each where it is written: invalid
+        syntax of their own, as written."""
+        start, stop = spans[0][0], max(end for _, end in spans)
+        self.consume(start, stop)
+        text = self.source.text[start:stop].rstrip()
         if terms:
             return _Node("error", text=text, terms=[])
-        return _Node("error", line=self.source.line(self.source.text.find(text, 0, self.offset_of(token) + 1)
-                                                    if text in self.source.text else self.offset_of(token)),
-                     text=text, body=[])
+        return _Node("error", line=self.source.line(start), text=text, body=[])
 
     def comment(self, text: str, offset: int, trailing: bool, terms: bool) -> _Node:
         block = text.startswith("/*")
@@ -510,17 +535,19 @@ class _Reader:
     def listed_directive(self, directive: Any, terms: bool) -> _Node:
         """A directive where items, statements or constraints are listed: an item or a statement holding the
         `Preprocessor`'s term, or, among constraints, the term itself."""
-        try:
-            term = self.directive(directive)
-        except _Invalid:
-            term = None
+        start, end = self.at(directive), self.end(directive)
+        if self.unconsumed(start, end, True):  # what slang reports of a directive, an `ifdef`'s missing name
+            self.consume(start, end)
+            text = self.source.text[start:end]
+            return _Node("error", text=text, terms=[]) if terms else self.new(directive, "error", text=text, body=[])
+        term = self.directive(directive)
         if terms:
-            return term if term is not None else _Node("error", text=self.written(directive), terms=[])
-        if term is None or term.branch == "macrousage":
+            return term
+        if term.branch == "macrousage":
             return self.new(directive, "error", text=self.written(directive), body=[])
         return self.new(directive, "directive", directive=term)
 
-    def items(self, members: Sequence[Any], closer: parsing.Token | None, convert: Callable[[Any], Any] | None = None,
+    def items(self, members: Sequence[Any], closer: parsing.Token, convert: Callable[[Any], Any] | None = None,
               terms: bool = False) -> list[Any]:
         """The items (with `convert`, what it converts each member to) of a list, with the comments and directives
         before each and before `closer`, conditional compilation grouped into trees; with `terms`, a constraint
@@ -531,8 +558,7 @@ class _Reader:
             if self.main(member.getFirstToken().location):  # not what an included file contributes
                 converted = self.guarded(member, convert or self.item, terms)
                 flat.append(("item", member, converted))
-        if closer is not None:
-            flat.extend(self.leading(closer, terms))
+        flat.extend(self.leading(closer, terms))
         out = self.group(flat, 0, len(flat), None, terms)[0]
         self.frames[-1].extend(out)
         return out
@@ -683,12 +709,7 @@ class _Reader:
 
     def item(self, node: Any) -> Any:
         """An item, with its attributes."""
-        method = self.ITEMS.get(node.kind.name)
-        if method is None:
-            raise _Invalid(node.kind.name)
-        out = method(self, node)
-        if isinstance(out, _Node) and out.branch in _LINED and out.line is None:
-            out.line = self.line(node)
+        out = self.ITEMS[node.kind.name](self, node)  # where items are, slang reads no other syntax
         attributes = self.attributes(node)
         return self.new(node, "attributeditem", attributes=attributes, item=out) if attributes else out
 
@@ -884,9 +905,7 @@ class _Reader:
             return _Node("structtype", keyword=node.keyword.rawText, qualifier=_text(node.taggedOrSoft) or None,
                          packed=bool(node.packed), signing=_text(node.signing) or None, members=members,
                          dimensions=[self.dimension(d) for d in _nodes(node.dimensions)])
-        if kind != "EnumType":
-            raise _Invalid(kind)
-        members = []
+        members = []  # an EnumType, the last of slang's data types
         for member in _nodes(node.members):
             enum = _Node("enummember", name=self.identifier(member.name))
             dimensions = _nodes(member.dimensions)
@@ -1439,8 +1458,6 @@ class _Reader:
                          before=[self.expression(e) for e in _nodes(node.afterExpr)])
         if kind == "DisableConstraint":
             return _Node("disablesoftconstraint", target=self.expression(node.name))
-        if kind != "UniquenessConstraint":
-            raise _Invalid(kind)
         return _Node("uniqueconstraint", set=[self.range_or_expression(r) for r in _nodes(node.ranges.valueRanges)])
 
     def dist(self, node: Any) -> _Node:
@@ -1460,8 +1477,6 @@ class _Reader:
         call = self.expression(node.method)
         arguments = [] if node.args is None else _nodes(node.args.expressions)
         if node.constraints is None:
-            if len(arguments) != 1:
-                raise _Invalid(node.kind.name)
             return _Node("arraymethodwithexpression", value=call, body=self.expression(arguments[0]))
         variables = []
         for argument in arguments:
@@ -1541,12 +1556,26 @@ class _Reader:
         for assignment in _nodes(node.parameters):
             if assignment.kind.name == "OrderedParamAssignment":
                 out.append(self.expression_or_type(assignment.expr))
+            elif assignment.expr is not None and _is_type(self.unwrapped(assignment.expr).kind.name):
+                # a data type, which a named connection's value, of `Assertions`, cannot hold: invalid syntax, as
+                # written, until mbse-expressions' family holds it (reported)
+                start, end = self.at(assignment), self.end(assignment)
+                self.consume(start, end)
+                out.append(_Node("error", text=self.source.text[start:end], terms=[]))
             else:
                 connection = _Node("namedconnection", name=self.identifier(assignment.name))
                 if assignment.expr is not None:
-                    connection.value = self.expression_or_type(assignment.expr)
+                    connection.value = self.expression(assignment.expr)
                 out.append(connection)
         return out
+
+    @staticmethod
+    def unwrapped(node: Any) -> Any:
+        """What slang reads as a property, then a sequence, where one may be: the expression or type it holds."""
+        while node.kind.name in ("SimplePropertyExpr", "SimpleSequenceExpr") \
+                and getattr(node, "repetition", None) is None:
+            node = node.expr
+        return node
 
     @staticmethod
     def connections(values: list[_Node]) -> list[_Branch]:
@@ -1587,9 +1616,7 @@ class _Reader:
         return out
 
     def expression_or_type(self, node: Any) -> _Node | None:
-        while node.kind.name in ("SimplePropertyExpr", "SimpleSequenceExpr") \
-                and getattr(node, "repetition", None) is None:
-            node = node.expr  # what slang reads as a property, then a sequence, when it may be one
+        node = self.unwrapped(node)
         if _is_type(node.kind.name):
             return self.data_type(node)
         return self.expression(node)
@@ -1608,10 +1635,7 @@ class _Reader:
 
     def read_statement(self, node: Any) -> _Node:
         label = getattr(node, "label", None)
-        method = self.STATEMENTS.get(node.kind.name)
-        if method is None:
-            raise _Invalid(node.kind.name)
-        out = method(self, node)
+        out = self.STATEMENTS[node.kind.name](self, node)  # where statements are, slang reads no other syntax
         out.line = self.line(node)
         attributes = self.attributes(node)
         if attributes:
@@ -1688,9 +1712,7 @@ class _Reader:
         if kind == "TaggedPattern":
             return _Node("taggedpattern", member=self.identifier(node.memberName),
                          pattern=self.match_pattern(node.pattern) if node.pattern is not None else None)
-        if kind != "StructurePattern":
-            raise _Invalid(kind)
-        items = []
+        items = []  # a StructurePattern
         for member in _nodes(node.members):
             if member.kind.name == "NamedStructurePatternMember":
                 items.append(_Node("patternmember", name=self.identifier(member.name),
@@ -1940,14 +1962,12 @@ class _Reader:
         """A number of ticks or repetitions, `[n]`, or a range of them, `[low:high]`."""
         if node.kind.name == "BitSelect":
             return self.expression(node.expr)
-        if node.kind.name != "SimpleRangeSelect":
-            raise _Invalid(node.kind.name)
         return _Node("cyclerange", low=self.expression(node.left), high=self.expression(node.right))
 
     @staticmethod
     def unbounded(low: int) -> _Node:
         """`[low:$]`, which `[*]` and `[+]` stand for."""
-        return _Node("cyclerange", low=_Node("literal", value=_scalar(low)), high=_Node("dollarexpression"))
+        return _Node("cyclerange", low=_Node("literal", value=_scalar(low), text=str(low)), high=_Node("dollarexpression"))
 
     def sequence(self, node: Any) -> _Node:
         """A sequence, or an expression where the sequence is one."""
@@ -1978,8 +1998,6 @@ class _Reader:
             return self.repeated(node, out)
         if kind == "FirstMatchSequenceExpr":
             return _Node("firstmatchsequence", sequence=self.sequence(node.expr), items=self.match_items(node.matchList))
-        if kind != "ClockingSequenceExpr":
-            raise _Invalid(kind)
         return _Node("clockedsequence", clock=self.event_control(node.event), sequence=self.sequence(node.expr))
 
     def repeated(self, node: Any, out: _Node) -> _Node:
@@ -2036,8 +2054,6 @@ class _Reader:
             if node.matchList is not None:  # IEEE 1800 allows a match list of a sequence only (its departure 2)
                 raise _Invalid(kind)
             return _Node("parenthesizedproperty", property=self.property(node.expr))
-        if kind != "ClockingPropertyExpr":
-            raise _Invalid(kind)
         return _Node("clockedproperty", clock=self.event_control(node.event), property=self.property(node.expr))
 
     # Coverage
@@ -2117,9 +2133,7 @@ class _Reader:
             return _Node("binsexpression", expression=name, filter=self.with_filter(node.withClause))
         if kind == "ExpressionCoverageBinInitializer":
             return _Node("binsexpression", expression=self.expression(node.expr))
-        if kind != "TransListCoverageBinInitializer":
-            raise _Invalid(kind)
-        sequences = []
+        sequences = []  # a TransListCoverageBinInitializer: slang has no other initializer
         for transition in _nodes(node.sets):
             steps = []
             for step in _nodes(transition.ranges):
@@ -2152,8 +2166,6 @@ class _Reader:
             return _Node("notbinsselect", operand=self.bins_select(node.expr))
         if kind == "ParenthesizedBinsSelectExpr":
             return _Node("parenthesizedbinsselect", select=self.bins_select(node.expr))
-        if kind != "BinSelectWithFilterExpr":
-            raise _Invalid(kind)
         out = _Node("filteredbinsselect", select=self.bins_select(node.expr), filter=self.expression(node.filter))
         if node.matchesClause is not None:  # `with (filter) matches count`
             out = _Node("matchesbinsselect", select=out, count=self.expression(node.matchesClause.pattern.expr))
@@ -2231,9 +2243,7 @@ class _Reader:
             return _Node("eventcontrol", events=[_Node("eventexpression", expression=self.expression(node.eventName))])
         if kind == "EventControlWithExpression":
             return _Node("eventcontrol", events=self.events(node.expr))
-        if kind == "ImplicitEventControl":
-            return _Node("eventcontrol")
-        raise _Invalid(kind)
+        return _Node("eventcontrol")  # an ImplicitEventControl, `@*`
 
     def delay(self, node: Any) -> _Node:
         if node.kind.name == "Delay3":  # a net's, an assignment's or a gate's `#(value)` or `#(rise, fall, turnoff)`
@@ -2299,8 +2309,6 @@ class _Reader:
     def macro_use(self, node: Any) -> _Node | None:
         """A `macrousage` for an expression whose tokens all come from one macro expansion."""
         tokens = list(_tokens(node))
-        if not tokens:
-            return None
         first = tokens[0]
         usage = next((t.syntax() for t in first.trivia if t.kind.name == "Directive"
                       and t.syntax().kind.name == "MacroUsage"), None)
@@ -2341,9 +2349,7 @@ class _Reader:
     def literal(self, node: Any) -> _Node:
         kind = node.kind.name
         text = self.token_text(node.literal)
-        if kind == "IntegerLiteralExpression":
-            if "'" in text:
-                return _vector(text)
+        if kind == "IntegerLiteralExpression":  # a decimal: a based one is an IntegerVectorExpression
             return _Node("literal", value=_scalar(int(text.replace("_", ""))), text=text, separators="_" in text)
         if kind == "RealLiteralExpression":
             return _Node("literal", value=_scalar(float(text.replace("_", ""))), text=text, separators="_" in text)
@@ -2355,15 +2361,11 @@ class _Reader:
             if text.startswith('"""'):
                 return _Node("literal", value=_scalar(_unescape(text[3:-3])), text=text, triple=True)
             return _Node("literal", value=_scalar(_unescape(text[1:-1])), text=text)
-        if kind != "WildcardLiteralExpression":
-            raise _Invalid(kind)
-        return _Node("dollarexpression")  # `$`
+        return _Node("dollarexpression")  # a WildcardLiteralExpression, `$`: the literals' last kind
 
     def time(self, token: parsing.Token) -> _Node:
         text = self.token_text(token)
-        match = re.fullmatch(r"([0-9][0-9_]*(?:\.[0-9_]+)?)(s|ms|us|ns|ps|fs)", text)
-        if match is None:
-            raise _Invalid(text)
+        match = cast(re.Match[str], re.fullmatch(r"([0-9][0-9_]*(?:\.[0-9_]+)?)(s|ms|us|ns|ps|fs)", text))
         return _Node("literal", value=_scalar(float(match.group(1).replace("_", ""))), text=text,
                      unit=match.group(2), separators="_" in match.group(1))
 
@@ -2573,13 +2575,6 @@ class _Reader:
     def parenthesized(self, node: Any) -> _Node:
         return _Node("parenthesizedexpression", expression=self.expression(node.expression))
 
-    def conditional_pattern(self, node: Any) -> _Node:
-        """slang's `ConditionalPattern`, a condition holding `matches`, where an expression stands: the condition."""
-        value = self.expression(node.expr)
-        if node.matchesClause is None:
-            return value
-        return _Node("matchesexpression", value=value, pattern=self.match_pattern(node.matchesClause.pattern))
-
     # Dispatch
 
     ITEMS = {
@@ -2646,7 +2641,7 @@ class _Reader:
         "StreamingConcatenationExpression": streaming, "MinTypMaxExpression": min_typ_max, "RootScope": root,
         "EmptyQueueExpression": empty_queue, "TaggedUnionExpression": tagged,
         "SuperNewDefaultedArgsExpression": super_new_default,
-        "ArrayOrRandomizeMethodExpression": with_clause, "ConditionalPattern": conditional_pattern,
+        "ArrayOrRandomizeMethodExpression": with_clause,
     }
 
     def anonymous_program(self, node: Any) -> _Node:
@@ -2702,7 +2697,3 @@ def parse(text: str, path: str, store: Any = None, include_paths: Sequence[str] 
 
     return transaction
 
-
-_STATEMENT_KINDS = frozenset(STATEMENTS)
-_ITEM_KINDS = frozenset(ITEMS)
-_CLAUSE_KINDS = frozenset(CLAUSES + ROWS)

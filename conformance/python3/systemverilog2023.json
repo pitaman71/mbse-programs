@@ -95,13 +95,13 @@
             "value": [
               {
                 "comment": {
-                  "line": 15,
+                  "line": 1,
                   "text": " A cold-chain logger's datapath and its testbench: every construct of the design subset of SystemVerilog and of its"
                 }
               },
               {
                 "comment": {
-                  "line": 20,
+                  "line": 2,
                   "text": " classes, in IEEE 1800-2023."
                 }
               },
@@ -194,7 +194,7 @@
               },
               {
                 "comment": {
-                  "line": 21,
+                  "line": 17,
                   "text": " The cold room's temperature, for the compilation unit."
                 }
               },
@@ -8782,7 +8782,8 @@
                                                       "literal": {
                                                         "value": {
                                                           "int": 1
-                                                        }
+                                                        },
+                                                        "text": "1"
                                                       }
                                                     },
                                                     "high": {
@@ -8815,7 +8816,8 @@
                                                           "literal": {
                                                             "value": {
                                                               "int": 1
-                                                            }
+                                                            },
+                                                            "text": "1"
                                                           }
                                                         },
                                                         "high": {
