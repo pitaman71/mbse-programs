@@ -2,7 +2,8 @@
  * Writes this implementation's conformance files: `npm run conformance [directory]`.
  *
  * For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
- * `.ts` and `.tsx`, C's `.c`, C++'s `.cpp`), it writes the
+ * `.ts` and `.tsx`, C's `.c`, C++'s `.cpp`, SystemVerilog's `.sv`, read with `conformance/sources` on its include path,
+ * where the file it includes is), it writes the
  * frame of the transaction its parse gives (`<source>.json`), as the user decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../docs/proposals/port/README.md),
  * "The corpora as frames"): a `References.OfFrame`, which is its journal (mbse-schemas' [CAP-318: support for decoupled code](mbse:mbse-basis/docs/capabilities/README.md#CAP-318)),
  * its symbols binding the workspace and the file and its changes setting the file's tree, one nested value, as the whole
@@ -14,8 +15,8 @@
  * (`<program>.py`): the program parsed into a store holding both languages (`Transpilers.store()`), transpiled into the
  * module at `<program>.py`, and that module printed.
  *
- * The port brings the languages over one stage at a time: the other language's source (SystemVerilog) and the grammars
- * are set aside until their stages, their files left as 0.3 wrote them.
+ * The port brings the languages over one stage at a time: 0.3's grammars are set aside, their files left as 0.3 wrote
+ * them.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,16 +28,24 @@ import { JSON, Plain, References } from "@mbse/schemas/Framework";
 import * as C from "../C/index.js";
 import * as Cpp from "../Cpp/index.js";
 import * as Python3 from "../Python3/index.js";
+import * as SystemVerilog from "../SystemVerilog/index.js";
 import * as Transpilers from "../Transpilers/index.js";
 import * as TypeScript5 from "../TypeScript5/index.js";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../conformance");
 export const DEFAULT = join(ROOT, "typescript5");
 
+type Language = typeof Python3 | typeof TypeScript5 | typeof C | typeof Cpp | typeof SystemVerilog;
+
 /** The language each source is, by its suffix. */
-export const LANGUAGES: ReadonlyMap<string, typeof Python3 | typeof TypeScript5 | typeof C | typeof Cpp> = new Map<
-  string, typeof Python3 | typeof TypeScript5 | typeof C | typeof Cpp>([[".py", Python3], [".ts", TypeScript5],
-  [".tsx", TypeScript5], [".c", C], [".cpp", Cpp]]);
+export const LANGUAGES: ReadonlyMap<string, Language> = new Map<string, Language>([[".py", Python3],
+  [".ts", TypeScript5], [".tsx", TypeScript5], [".c", C], [".cpp", Cpp], [".sv", SystemVerilog]]);
+
+/** The reading options of a source, given after its text and its name: a SystemVerilog source's, the store it is read
+ * into and its include path, its own directory. */
+export function options(source: string, store: any): any[] {
+  return extname(source) === ".sv" ? [store, [dirname(source)]] : [];
+}
 
 /** The frame of a parse's transaction, executed in `store`, as JSON, two-space indented. */
 export function frame(store: any, parse: (txn: any) => any): string {
@@ -53,7 +62,9 @@ export function render(sources: string = join(ROOT, "sources")): Map<string, str
     const language = LANGUAGES.get(extname(name))!;
     const store = language.store();
     const stem = name.slice(0, -extname(name).length);
-    files.set(`${stem}.json`, frame(store, language.Parse.parse(readFileSync(join(sources, name), "utf8"), name)));
+    const parse = language.Parse.parse as (text: string, name: string, ...options: any[]) => (txn: any) => any;
+    files.set(`${stem}.json`, frame(store, parse(readFileSync(join(sources, name), "utf8"), name,
+      ...options(join(sources, name), store))));
     files.set(name, language.Print.print_module(store, name));
   }
   return files;
