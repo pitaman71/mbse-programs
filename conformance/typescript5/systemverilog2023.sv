@@ -4,7 +4,6 @@
 `timescale 1ns / 1ps
 `default_nettype none
 `define WIDTH 16
-
 `ifdef SIMULATION
 `define CHECKS 1
 `elsif FPGA
@@ -12,7 +11,6 @@
 `else
 `define CHECKS 0
 `endif
-
 `undef CHECKS
 `include "defs.svh"
 // The cold room's temperature, for the compilation unit.
@@ -295,9 +293,8 @@ module sampler
     final
         $display("done");
 
-`ifdef (SIMULATION && !FPGA || TRACE -> SIMULATION)
-    initial
-        $display("traced");
+    `ifdef (SIMULATION && !FPGA || TRACE -> SIMULATION)
+    initial $display("traced");
 `elsif (FPGA)
     initial $display("on the board");
 `endif
