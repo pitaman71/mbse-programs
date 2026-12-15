@@ -21,7 +21,7 @@ from mbse.Expressions.SystemVerilog.Types import Expressions as SVTypes
 from mbse.Schemas.Framework import Builders
 
 from ..Framework import Model
-from . import Statements
+from . import Parse, Print, Standards, Statements
 from .Statements import install
 
 INSTALLS = (Expressions.install, SVExpressions.install, SVTypes.install, SVPatterns.install, SVAssertions.install,
@@ -37,4 +37,4 @@ def store() -> Any:
     return made
 
 
-__all__ = ["INSTALLS", "Statements", "install", "store"]
+__all__ = ["INSTALLS", "Parse", "Print", "Standards", "Statements", "install", "store"]

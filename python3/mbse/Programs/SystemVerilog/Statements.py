@@ -45,6 +45,8 @@ Parts of the grammar:
   connections), `ModportMember`, `Prototype`, `Strength`, `Timing`, `CaseClause`, `ForInit`, `ConfigClause`,
   `UdpHeaderPort`, `TimingCheckArgument`, `Assertion`, `ProductionItem`, `BinsInitializer` and `BinsSelect` (an
   `expression` among them) *(agent)*.
+- **`#1step`**, a clocking skew's delay of one time step (14.4), which IEEE 1800 lists as a delay value of its own and
+  no term of the family holds, is a `DelayControl` whose `step` is set *(agent)*.
 - **Invalid syntax** is `Programs.SystemVerilog.Error`, refining `Programs.Framework.Error`: its `text` as written, and
   the items and statements recovered within it, its `body`. It may stand wherever a branch of a union may, a branch
   `error` of each union *(agent, as C's and TypeScript 5's unions have it)*.
@@ -400,7 +402,7 @@ def properties(_: Any, dialect: Any) -> dict[str, dict[str, Any]]:
         "MatchesBinsSelect": {"select": _.BinsSelect, "count": T},
         "FilteredBinsSelect": {"select": _.BinsSelect, "filter": T},
         # timing controls (9.4)
-        "DelayControl": {"value": T, "fall": T, "turnoff": T},
+        "DelayControl": {"value": T, "fall": T, "turnoff": T, "step": Bool},  # step: `#1step`, of a clocking skew
         "CycleDelay": {"value": T},
         "RepeatEventControl": {"count": T, "event": dialect.EventControl},
         "BlockEventControl": {"events": _.BlockEvents},
