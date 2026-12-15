@@ -194,7 +194,7 @@ export function _a(noun: string): string {
   return `${"aeiou".includes(noun[0]!.toLowerCase()) ? "an" : "a"} ${noun}`;
 }
 
-function _unique(problems: string[]): string[] {
+export function _unique(problems: string[]): string[] {
   return [...new Set(problems)];
 }
 
@@ -313,9 +313,13 @@ export class _Availability {
   }
 }
 
+/** What `_check` reads of the target edition: a kind's problem and a record's grammar clauses', as `_Availability`
+ * gives them *(agent: `Programs.SystemVerilog.Check` gives its own, as Python's duck typing lets it)*. */
+export type Available = Pick<_Availability, "kind" | "grammar_clauses">;
+
 /** The problems of a unit's `records`, as `_walk` gives them, that the target lacks: each kind's, and each grammar
  * clause's its records take *(agent: `Programs.Cpp.Check` reuses it)*. */
-export function _check(available: _Availability, records: Iterable<Walked>): string[] {
+export function _check(available: Available, records: Iterable<Walked>): string[] {
   const problems: string[] = [];
   for (const [where, root, , tag, record] of records) {
     const kind = root === null ? _kind(record) : tag; // a statement's, a member's, an error's or a part's, or a term's
