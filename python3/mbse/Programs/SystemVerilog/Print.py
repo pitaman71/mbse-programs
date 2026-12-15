@@ -154,11 +154,9 @@ class Printer:
         return identifier.spelling.get()
 
     def name(self, value: Any) -> str:
-        """A name: of the union `Expressions.SystemVerilog.Expressions.Name`, or an identifier."""
-        if _is_union(value):
-            tag, record = Terms.kind_of(value)
-            return self.p.name(Terms.node(tag, record))
-        return self.sp(value)
+        """A name, of the union `Expressions.SystemVerilog.Expressions.Name`."""
+        tag, record = Terms.kind_of(value)
+        return self.p.name(Terms.node(tag, record))
 
     def attributes(self, instances: list[Any]) -> str:
         return self.p.attribute_text([Terms.node("attributeinstance", i) for i in instances])
@@ -241,9 +239,8 @@ class Printer:
 
     def error(self, node: _R, level: int) -> list[str]:
         """Invalid syntax, `Programs.SystemVerilog.Error`: its text as written, its first line at `level` and the others
-        as the source wrote them; nothing where it has none."""
-        text = node.text or ""
-        return [_INDENT * level + line if i == 0 else line for i, line in enumerate(text.split("\n"))] if text else []
+        as the source wrote them."""
+        return self.error_text(node.text, level)
 
     def attributed(self, node: _R, level: int) -> list[str]:
         """An item or a statement with its attributes, which start its first line."""
@@ -580,13 +577,18 @@ class Printer:
     def constraint_items(self, items: list[Any], level: int, after: list[str]) -> list[str]:
         """The lines of a constraint block's items, `Constraints` terms: a trailing comment ends the line before it."""
         lines: list[str] = []
+        previous_multiline = False
         for item in items:
             node = self.p.node(item)
             host = lines if lines else after
             if node.kind == "comment" and node.attributes.get("trailing") and host:
                 host[-1] += "  " + self.t(item)
                 continue
+            multiline = node.kind == "ifdefdirective"  # a blank line around a conditional, as around an item that spans lines
+            if lines and (previous_multiline or multiline):
+                lines.append("")
             lines.extend(self.constraint(item, level))
+            previous_multiline = multiline
         return lines
 
     def constraint(self, value: Any, level: int) -> list[str]:
@@ -649,7 +651,8 @@ class Printer:
 
     @staticmethod
     def error_text(text: str, level: int) -> list[str]:
-        return [_INDENT * level + line if i == 0 else line for i, line in enumerate(text.split("\n"))] if text else []
+        """Invalid syntax's text, as written, its first line at `level`."""
+        return [_INDENT * level + line if i == 0 else line for i, line in enumerate(text.split("\n"))]
 
     def forward_typedef(self, node: _R, level: int) -> list[str]:
         keyword = f"{node.keyword} " if node.keyword else ""
@@ -966,8 +969,6 @@ class Printer:
 
     def production(self, node: _R, level: int) -> list[str]:
         """`type name(ports) : rules;` on a line, but for code that spans lines."""
-        if node.kind == "Error":
-            return self.error(node, level)
         head = " ".join(p for p in (self.t(node.type) if node.type is not None else None, self.sp(node.name)) if p)
         if node.ports:
             head += "(" + ", ".join(self.tf_port(p) for p in node.ports) + ")"
