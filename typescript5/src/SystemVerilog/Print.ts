@@ -27,7 +27,8 @@
  * - **Every kind prints** (`KINDS`), and the language's `Error`. A kind not listed is refused, TypeError.
  * - **Invalid syntax prints as written**: an `Error`'s text, its first line at its level and the others as the source
  *   wrote them, and nothing for the items recovered within it, which its text holds already; an `Error` with no text,
- *   an empty text.
+ *   nothing, as C's `Print` prints one, and what holds it on a line of its own (an attribute's, a label's) that line
+ *   alone.
  * - **`#1step`**, a `DelayControl` whose `step` is set, prints `#1step`.
  */
 
@@ -272,16 +273,22 @@ export class Printer {
   }
 
   /** Invalid syntax, `Programs.SystemVerilog.Error`: its text as written, its first line at `level` and the others as
-   * the source wrote them; an empty text where it has none. */
+   * the source wrote them; nothing where it has none, as C's `Print` prints one. */
   error(node: _R, level: number): string[] {
-    return Printer.error_text(_text(node), level);
+    const text = _text(node);
+    return text ? Printer.error_text(text, level) : [];
+  }
+
+  /** `head` starting the first of `lines`, and the others after it; `head` alone where `lines` are none (an `Error`
+   * with no text). */
+  static prefixed(head: string, lines: string[]): string[] {
+    return [lines.length > 0 ? `${head} ${lines[0]!.trim()}` : head, ...lines.slice(1)];
   }
 
   /** An item or a statement with its attributes, which start its first line. */
   attributed(node: _R, level: number): string[] {
     const inner = node.kind === "AttributedItem" ? node.item : node.statement;
-    const lines = this.item(inner, level);
-    return [`${_INDENT.repeat(level)}${this.attributes(node.attributes)} ${lines[0]!.trim()}`, ...lines.slice(1)];
+    return Printer.prefixed(`${_INDENT.repeat(level)}${this.attributes(node.attributes)}`, this.item(inner, level));
   }
 
   /** A directive, at the start of its line. */
@@ -1207,8 +1214,7 @@ export class Printer {
   }
 
   labeled(node: _R, level: number): string[] {
-    const lines = this.item(node.statement, level);
-    return [`${_INDENT.repeat(level)}${this.sp(node.label)}: ${lines[0]!.trim()}`, ...lines.slice(1)];
+    return Printer.prefixed(`${_INDENT.repeat(level)}${this.sp(node.label)}:`, this.item(node.statement, level));
   }
 
   /** An assertion's head, then what passes and after `else` what fails. */
@@ -1239,7 +1245,7 @@ export class Printer {
 
   assertion_item(node: _R, level: number): string[] {
     const lines = this.item(node.assertion, level);
-    if (node.label !== null) lines[0] = `${_INDENT.repeat(level)}${this.sp(node.label)}: ${lines[0]!.trim()}`;
+    if (node.label !== null) return Printer.prefixed(`${_INDENT.repeat(level)}${this.sp(node.label)}:`, lines);
     return lines;
   }
 

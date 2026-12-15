@@ -26,7 +26,8 @@ Decided by the agent where the port left it open, each *(agent)*:
 - **Every kind prints** (`KINDS`), and the language's `Error`. A kind not listed is refused, TypeError.
 - **Invalid syntax prints as written**: an `Error`'s text, its first line at its level and the others as the source
   wrote them, and nothing for the items recovered within it, which its text holds already; an `Error` with no text,
-  an empty text.
+  nothing, as C's `Print` prints one, and what holds it on a line of its own (an attribute's, a label's) that line
+  alone.
 - **`#1step`**, a `DelayControl` whose `step` is set, prints `#1step`.
 """
 
@@ -236,14 +237,19 @@ class Printer:
 
     def error(self, node: _R, level: int) -> list[str]:
         """Invalid syntax, `Programs.SystemVerilog.Error`: its text as written, its first line at `level` and the others
-        as the source wrote them; an empty text where it has none."""
-        return self.error_text(node.text or "", level)
+        as the source wrote them; nothing where it has none, as C's `Print` prints one."""
+        return self.error_text(node.text, level) if node.text else []
+
+    @staticmethod
+    def prefixed(head: str, lines: list[str]) -> list[str]:
+        """`head` starting the first of `lines`, and the others after it; `head` alone where `lines` are none (an
+        `Error` with no text)."""
+        return [f"{head} {lines[0].strip()}" if lines else head, *lines[1:]]
 
     def attributed(self, node: _R, level: int) -> list[str]:
         """An item or a statement with its attributes, which start its first line."""
         inner = node.item if node.kind == "AttributedItem" else node.statement
-        lines = self.item(inner, level)
-        return [f"{_INDENT * level}{self.attributes(node.attributes)} {lines[0].strip()}", *lines[1:]]
+        return self.prefixed(f"{_INDENT * level}{self.attributes(node.attributes)}", self.item(inner, level))
 
     def directive(self, node: _R, level: int) -> list[str]:
         """A directive, at the start of its line."""
@@ -1084,8 +1090,7 @@ class Printer:
         return self.actions(f"{_INDENT * level}expect ({self.spec(node.spec)})", node, level)
 
     def labeled(self, node: _R, level: int) -> list[str]:
-        lines = self.item(node.statement, level)
-        return [f"{_INDENT * level}{self.sp(node.label)}: {lines[0].strip()}", *lines[1:]]
+        return self.prefixed(f"{_INDENT * level}{self.sp(node.label)}:", self.item(node.statement, level))
 
     def actions(self, head: str, node: _R, level: int) -> list[str]:
         """An assertion's head, then what passes and after `else` what fails."""
@@ -1112,7 +1117,7 @@ class Printer:
     def assertion_item(self, node: _R, level: int) -> list[str]:
         lines = self.item(node.assertion, level)
         if node.label is not None:
-            lines[0] = f"{_INDENT * level}{self.sp(node.label)}: {lines[0].strip()}"
+            return self.prefixed(f"{_INDENT * level}{self.sp(node.label)}:", lines)
         return lines
 
     def assertion_ports(self, ports: list[_R] | None) -> str:
