@@ -730,6 +730,25 @@ offered:
 7. **0.3's Verilog code stays set aside**, "7(a)", with the rest of 0.3's code, as stages 2 to 4 left theirs, until one
    stage removes all of it.
 
+And later, as the user decided:
+
+8. **The dangling `else` is a rule of `Check.validate`**, as C's: an `if` without `else` ending the consequence of an
+   `if` with one, which `Print` writes without `begin` and `end`, so that the `else` read again would be the inner
+   `if`'s, is reported in C's words (`an if without else ends the consequence, and would take the else`). 0.3 had no
+   such rule; `Print` is unchanged, as C's is.
+9. **TypeScript's suites read each text alone**, as Python's do: SVPRS, SVPRT and SVCONF no longer join several texts
+   into one read to save time. The slower suites are accepted.
+10. **An edition the data does not represent is placed as C's `Check` places one**: by its standard's number, then its
+    revision, so IEEE 1364's before IEEE 1800's, which share the year 2005, and its grammar clauses guessed from its
+    neighbours' entries flagged `before` and `after` (mbse-expressions' `Framework.Standards.edition_allows`), rather
+    than by its index in `Standards.EDITIONS`, which an edition the store's language covers by hand (IEEE Std
+    1800-2029) is not in. Its kinds are read from the entries of its designation, as C's `Check` reads them.
+11. **An `Error` with no text prints nothing**, as C's, Python 3's and TypeScript 5's printers print one, and what holds
+    it on a line of its own (an attribute's, a label's) prints that line alone.
+
+Deferred by the user: a long-running or caching reader for TypeScript, which would spare the store each read builds
+(about 13 s) by running Python once.
+
 **The stage builds, in order**: mbse-expressions' open union for a conditional directive's lines (both
 implementations, a release), and its re-pin; then `Programs.SystemVerilog` in Python (`Statements`, `Standards`,
 `Parse`, `Print`, `Definitions`, `Check`, the corpus), each suite at 100%; then TypeScript (the exchange, and the same modules but `Parse`'s reading), with the corpus byte-identical, `EQUIVALENCE` and both test
