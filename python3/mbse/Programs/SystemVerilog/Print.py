@@ -108,17 +108,13 @@ def _wrap(held: Any) -> Any:
     return _R(held) if not _is_union(held) and _mine(held) else held
 
 
-def _kind(node: Any) -> str:
-    return node.kind if isinstance(node, _R) else ""
-
-
 def _prototype(node: _R) -> bool:
     """Whether a function or task is a prototype, without a body: `extern` or `pure`."""
     return bool(node.extern or node.pure)
 
 
-def _multiline(node: Any) -> bool:
-    kind = _kind(node)
+def _multiline(node: _R) -> bool:
+    kind = node.kind
     if kind == "AttributedItem":
         return _multiline(node.item)
     if kind in ("FunctionDeclaration", "TaskDeclaration"):
@@ -201,10 +197,10 @@ class Printer:
         previous_multiline = False
         for i, item in enumerate(items):
             host = lines if lines else after
-            if _kind(item) == "Comment" and item.trailing and host:
+            if item.kind == "Comment" and item.trailing and host:
                 host[-1] += "  " + self.comment(item)
                 continue
-            starts = _multiline(item) and not self.led(items, i) or _kind(item) == "Comment" and self.leads(items, i)
+            starts = _multiline(item) and not self.led(items, i) or item.kind == "Comment" and self.leads(items, i)
             if lines and (previous_multiline or starts):
                 lines.append("")
             lines.extend(self.item(item, level))
@@ -215,14 +211,14 @@ class Printer:
     def leads(items: list[Any], i: int) -> bool:
         """Whether the comment `items[i]` starts the comments directly before a multi-line item."""
         j = i
-        while j < len(items) and _kind(items[j]) == "Comment":
+        while j < len(items) and items[j].kind == "Comment":
             j += 1
         return j < len(items) and _multiline(items[j]) and (
-            i == 0 or _kind(items[i - 1]) != "Comment" or bool(items[i - 1].trailing))
+            i == 0 or items[i - 1].kind != "Comment" or bool(items[i - 1].trailing))
 
     @staticmethod
     def led(items: list[Any], i: int) -> bool:
-        return i > 0 and _kind(items[i - 1]) == "Comment" and not items[i - 1].trailing
+        return i > 0 and items[i - 1].kind == "Comment" and not items[i - 1].trailing
 
     @staticmethod
     def comment(node: Any) -> str:
@@ -280,7 +276,7 @@ class Printer:
                          for i, p in enumerate(parameters))
             head = pad + ")"
         label = f" : {self.sp(node.name)}" if node.labeled and node.name is not None else ""
-        if ports and all(_kind(p) in _NON_ANSI for p in ports):  # a non-ANSI header's ports, on one line
+        if ports and all(p.kind in _NON_ANSI for p in ports):  # a non-ANSI header's ports, on one line
             names = ", ".join(self.port(p) for p in ports)
             lines.append((head + " (" if head.strip() else head + "(") + names + ");")
             if extern:  # a header alone
@@ -996,7 +992,7 @@ class Printer:
         if kind == "ProductionCode":
             items = node.items or []
             body = self.items(items, level + 1)
-            commented = any(_kind(i) in ("Comment", "Directive") for i in items)
+            commented = any(i.kind in ("Comment", "Directive") for i in items)
             if not commented and len(body) == len(items):  # a statement on a line each, and no comment to end one
                 return "{ " + " ".join(line.strip() for line in body) + " }" if body else "{ }"
             return "\n".join(["{", *body, _INDENT * level + "}"])

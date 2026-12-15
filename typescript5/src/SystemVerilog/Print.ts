@@ -75,7 +75,7 @@ function _get(record: any, name: string): any {
     found.push(Objects.held(a));
     return a;
   });
-  return found.length > 0 ? found[0] : null;
+  return found[0]; // `as_value` calls back for a property set or not, Objects.held giving null for one not set
 }
 
 /** A record of this language's, read: each property as what it holds, this language's records again `_R`s, a term or
@@ -113,10 +113,6 @@ function _wrap(held: any): any {
   return !_is_union(held) && _mine(held) ? new _R(held) : held;
 }
 
-function _kind(node: any): string {
-  return node instanceof _R ? node.kind : "";
-}
-
 /** A list read, or none where its property holds nothing: Python's `x or []`. */
 function _all(values: any): any[] {
   return values ?? [];
@@ -142,8 +138,8 @@ function _prototype(node: _R): boolean {
   return Boolean(node.extern || node.pure);
 }
 
-function _multiline(node: any): boolean {
-  const kind = _kind(node);
+function _multiline(node: _R): boolean {
+  const kind = node.kind;
   if (kind === "AttributedItem") return _multiline(node.item);
   if (kind === "FunctionDeclaration" || kind === "TaskDeclaration") return !_prototype(node);
   if (kind === "Coverpoint") return _some(node.items);
@@ -234,11 +230,11 @@ export class Printer {
     let previous_multiline = false;
     for (const [i, item] of items.entries()) {
       const host = lines.length > 0 ? lines : after;
-      if (_kind(item) === "Comment" && item.trailing && host !== null && host.length > 0) {
+      if (item.kind === "Comment" && item.trailing && host !== null && host.length > 0) {
         host[host.length - 1] += "  " + Printer.comment(item);
         continue;
       }
-      const starts = (_multiline(item) && !Printer.led(items, i)) || (_kind(item) === "Comment" && Printer.leads(items, i));
+      const starts = (_multiline(item) && !Printer.led(items, i)) || (item.kind === "Comment" && Printer.leads(items, i));
       if (lines.length > 0 && (previous_multiline || starts)) lines.push("");
       lines.push(...this.item(item, level));
       previous_multiline = _multiline(item);
@@ -249,13 +245,13 @@ export class Printer {
   /** Whether the comment `items[i]` starts the comments directly before a multi-line item. */
   static leads(items: any[], i: number): boolean {
     let j = i;
-    while (j < items.length && _kind(items[j]) === "Comment") j += 1;
+    while (j < items.length && items[j].kind === "Comment") j += 1;
     return j < items.length && _multiline(items[j])
-      && (i === 0 || _kind(items[i - 1]) !== "Comment" || Boolean(items[i - 1].trailing));
+      && (i === 0 || items[i - 1].kind !== "Comment" || Boolean(items[i - 1].trailing));
   }
 
   static led(items: any[], i: number): boolean {
-    return i > 0 && _kind(items[i - 1]) === "Comment" && !items[i - 1].trailing;
+    return i > 0 && items[i - 1].kind === "Comment" && !items[i - 1].trailing;
   }
 
   static comment(node: _R): string {
@@ -321,7 +317,7 @@ export class Printer {
       head = pad + ")";
     }
     const label = node.labeled && node.name !== null ? ` : ${this.sp(node.name)}` : "";
-    if (ports.length > 0 && ports.every((p) => _NON_ANSI.includes(_kind(p)))) { // a non-ANSI header's ports, on one line
+    if (ports.length > 0 && ports.every((p) => _NON_ANSI.includes(p.kind))) { // a non-ANSI header's ports, on one line
       const names = ports.map((p) => this.port(p)).join(", ");
       lines.push((head.trim() ? head + " (" : head + "(") + names + ");");
       if (extern) return lines; // a header alone
@@ -1115,7 +1111,7 @@ export class Printer {
     if (kind === "ProductionCode") {
       const items = _all(node.items);
       const body = this.items(items, level + 1);
-      const commented = items.some((i) => ["Comment", "Directive"].includes(_kind(i)));
+      const commented = items.some((i) => ["Comment", "Directive"].includes(i.kind));
       if (!commented && body.length === items.length) { // a statement on a line each, and no comment to end one
         return body.length > 0 ? "{ " + body.map((line) => line.trim()).join(" ") + " }" : "{ }";
       }
