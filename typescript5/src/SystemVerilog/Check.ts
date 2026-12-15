@@ -43,10 +43,13 @@
  * 0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`). A kind no
  * standard lists is not checked: invalid syntax, a `Programs.SystemVerilog.Error` and an `error` or `missing` term, which
  * `validate` reports. A kind's problem is `<kind> needs <the first edition that has it>`, an item's or a statement's kind
- * by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions are ordered as
- * `Standards.EDITIONS` lists them, IEEE 1364's three then IEEE 1800's five, and not by year, which IEEE Std 1364-2005 and
- * IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after `Verilog-2005`, and the first
- * that has what Verilog lacks.
+ * by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions the language covers
+ * are placed by their standard's number, then their revision, as mbse-expressions places an edition among its
+ * standard's (`Framework.Standards.edition_allows`), so IEEE 1364's before IEEE 1800's, and not by year alone, which IEEE
+ * Std 1364-2005 and IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after
+ * `Verilog-2005`, and the first that has what Verilog lacks. An edition the store's language covers and
+ * `Standards.EDITIONS` does not list (a hand-written IEEE Std 1800-2029) is placed so too, as C's `Check` places one, as
+ * the user decided (stage 5, Decided, 10).
  *
  * What an edition changes within a kind is read from data too, its grammar clauses (mbse-basis [grammar clauses by
  * version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md#decided)), each an edition allows or forbids: for each item,
@@ -56,7 +59,9 @@
  * and several initializers, and `disable fork`), and the dialects' for their terms and helpers; and whether the target
  * allows each, by each dialect's edition of the target's designation (`Framework.Standards.edition_allows`). A grammar
  * clause's problem is `<its name> needs <the edition nearest the target that allows it>`, the first after it, else the
- * last before it, as C's `Check` names one, or `<its name> is in no edition`, where none does.
+ * last before it, as C's `Check` names one, or `<its name> is in no edition`, where none does. Where a dialect does not
+ * represent an edition, whether it allows a grammar clause is guessed from the dialect's flagged neighbours by revision
+ * (`Framework.Standards.edition_allows`), as C's `Check` reads one.
  *
  * `validate`'s rules, each 0.3's where one stands, located at the item, statement, clause, row or part:
  *
@@ -85,8 +90,11 @@
  *   event triggers, productions, covergroups, coverpoints, bins, transitions and delays. The rules of 0.3's kinds that
  *   are now mbse-expressions' (an identifier's spelling, a system name, a struct's qualifier, an enumeration's range, a
  *   distribution's item, a repeated assignment pattern, `super.new(default)`, a predicate, a structure pattern, a stream's
- *   `with` and a conditional directive's condition) are the dialects' and reported as they validate them. 0.3 had no
- *   rule of a dangling `else`, and `validate` has none;
+ *   `with` and a conditional directive's condition) are the dialects' and reported as they validate them;
+ * - the dangling `else`, as C's `Check` has it, which 0.3 had not, as the user decided (stage 5, Decided, 8): an `if`
+ *   without `else` ending the consequence of an `if` with one, through the statements that end with a statement of
+ *   their own (a loop's, a timed or a `wait` statement's body, a label's or attributes' statement), since `Print` writes
+ *   it without `begin` and `end`, and the `else` read again would be the inner `if`'s;
  * - invalid syntax, as the user decided that a parse keeps it and validation reports it: each
  *   `Programs.SystemVerilog.Error`, `invalid syntax '<its text>'`, as mbse-expressions words an `error` term's
  *   (`Terms.invalid_problems`), located at the error, the items and statements recovered in its `body` each checked and
@@ -114,7 +122,7 @@ import { Expressions as SVTypes } from "@mbse/expressions/SystemVerilog/Types";
 import { Errors, Repr } from "@mbse/schemas/Framework";
 
 import { _a, _bound, _branch, _check, _kind, _read, _terms, _unique, _walk, type Walked } from "../C/Check.js";
-import { DIALECTS, EDITIONS } from "./Standards.js";
+import { DIALECTS } from "./Standards.js";
 import { CHOICES, ITEMS, KINDS, LANGUAGE, STATEMENTS } from "./Statements.js";
 
 const { LookupError } = Errors;
@@ -141,11 +149,20 @@ function _records(unit: any): Generator<Walked> {
 
 // --- Editions ---
 
-/** What the store's standards say of the target edition, as C's `Check` reads them, the editions placed by their
- * order in `Standards.EDITIONS`, oldest first, IEEE 1364's then IEEE 1800's, rather than by their years, which the
- * two standards share (IEEE Std 1364-2005 and IEEE Std 1800-2005) *(agent)*: each kind's schema's editions, by its
- * schema's name; and each grammar clause the target forbids, by its kind's schema's name, with its dialect and its
- * problem. */
+/** Where an edition the language covers stands: by its standard's number, then its revision, as mbse-expressions places
+ * an edition among its standard's, so IEEE 1364's before IEEE 1800's, which share a year (IEEE Std 1364-2005 and IEEE
+ * Std 1800-2005) *(agent)*. */
+function _place(standard: any): [string, bigint] {
+  const found = ExpressionStandards.properties(standard);
+  return [found.get("number") as string, (found.get("revision") as [string, bigint])[1]];
+}
+
+/** What the store's standards say of the target edition, as C's `Check` reads them, the editions the language covers
+ * placed by their standard's number, then their revision, oldest first (`_place`), an edition that `Standards.EDITIONS`
+ * does not list among them: each kind's schema's editions, by its schema's name; and each grammar clause the target
+ * forbids, by its kind's schema's name, with its dialect and its problem. A grammar clause is read against its
+ * dialect's edition of each edition's designation, or, where its dialect does not represent it, guessed from the
+ * dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`). */
 class _Availability {
   readonly order: string[];
   readonly names: string[];
@@ -161,7 +178,11 @@ class _Availability {
       throw new LookupError(`${LANGUAGE} covers no edition ${repr(edition)}: run Standards.prepare on the store`);
     }
     const covered = ExpressionStandards.standards(language);
-    this.order = [...EDITIONS.values()].map(([designation]) => designation).filter((d) => covered.has(d));
+    const placed = new Map([...covered].map(([designation, standard]) => [designation, _place(standard)]));
+    this.order = [...covered.keys()].sort((a, b) => {
+      const [[x, i], [y, j]] = [placed.get(a)!, placed.get(b)!];
+      return x.localeCompare(y) || Number(i - j);
+    });
     this.names = this.order.map((designation) => ExpressionStandards.tags(covered.get(designation)!).at(-1)!);
     this.revisions = this.order.map((designation) =>
       ExpressionStandards.properties(covered.get(designation)!).get("revision") as [string, unknown]);
@@ -544,8 +565,27 @@ function _own(kind: string, held: ReadonlyMap<string, any>): string[] {
   return [];
 }
 
-/** An item's, a statement's or a part's own problems, given its kind, its properties that are set and its place:
- * what it needs, its words, where it holds fewer kinds than its union, and its own rules. */
+/** The statements that end with a statement of their own, by the property that holds it, as C's `Check` has them: an
+ * `if`'s, its consequence (or its alternative, where it has one). */
+const _DANGLING: ReadonlyMap<string, string> = new Map([
+  ["IfStatement", "consequence"], ["ForStatement", "body"], ["WhileStatement", "body"], ["RepeatStatement", "body"],
+  ["ForeverStatement", "body"], ["ForeachStatement", "body"], ["TimedStatement", "body"], ["WaitStatement", "body"],
+  ["LabeledStatement", "statement"], ["AttributedStatement", "statement"]]);
+
+/** Whether a statement ends with an `if` without `else`, which would take an `else` written after it. */
+function _dangles(statement: any): boolean {
+  while (statement !== undefined) {
+    const [, , record] = _branch(statement);
+    const kind = _kind(record), held = Objects.properties(record);
+    if (!_DANGLING.has(kind)) return false;
+    if (kind === "IfStatement" && !held.has("alternative")) return true;
+    statement = held.get(kind === "IfStatement" ? "alternative" : _DANGLING.get(kind)!);
+  }
+  return false;
+}
+
+/** An item's, a statement's or a part's own problems, given its kind, its properties that are set and its place: what
+ * it needs, its words, where it holds fewer kinds than its union, its own rules, and the dangling `else`. */
 function _rules(kind: string, held: ReadonlyMap<string, any>, where: string): string[] {
   const needs = (_NEEDS.get(kind) ?? []).filter((name) => !held.has(name)
     && !(kind === "DelayControl" && held.get("step") === true)); // `#1step` has no value
@@ -553,7 +593,11 @@ function _rules(kind: string, held: ReadonlyMap<string, any>, where: string): st
   problems.push(...Object.entries(CHOICES[kind] ?? {}).filter(([name, words]) => held.has(name)
     && !words.includes(held.get(name))).map(([name]) => `${where}: ${kind}.${name} cannot be ${repr(held.get(name))}`));
   problems.push(..._placed(kind, held, where));
-  return [...problems, ..._own(kind, held).map((problem) => `${where}: ${problem}`)];
+  problems.push(..._own(kind, held).map((problem) => `${where}: ${problem}`));
+  if (kind === "IfStatement" && held.has("alternative") && _dangles(held.get("consequence"))) {
+    problems.push(`${where}: an if without else ends the consequence, and would take the else`);
+  }
+  return problems;
 }
 
 /** A term's problems, as the dialect whose union holds it validates it. */

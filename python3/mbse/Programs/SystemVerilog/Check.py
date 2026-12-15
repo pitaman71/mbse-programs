@@ -42,10 +42,13 @@ a standard of that edition's designation that `Programs.SystemVerilog` covers li
 0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`). A kind no
 standard lists is not checked: invalid syntax, a `Programs.SystemVerilog.Error` and an `error` or `missing` term, which
 `validate` reports. A kind's problem is `<kind> needs <the first edition that has it>`, an item's or a statement's kind
-by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions are ordered as
-`Standards.EDITIONS` lists them, IEEE 1364's three then IEEE 1800's five, and not by year, which IEEE Std 1364-2005 and
-IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after `Verilog-2005`, and the first
-that has what Verilog lacks.
+by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions the language covers
+are placed by their standard's number, then their revision, as mbse-expressions places an edition among its
+standard's (`Framework.Standards.edition_allows`), so IEEE 1364's before IEEE 1800's, and not by year alone, which IEEE
+Std 1364-2005 and IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after
+`Verilog-2005`, and the first that has what Verilog lacks. An edition the store's language covers and
+`Standards.EDITIONS` does not list (a hand-written IEEE Std 1800-2029) is placed so too, as C's `Check` places one, as
+the user decided (stage 5, Decided, 10).
 
 What an edition changes within a kind is read from data too, its grammar clauses (mbse-basis [grammar clauses by
 version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md#decided)), each an edition allows or forbids: for each item,
@@ -55,7 +58,9 @@ property set, `ModuleDeclaration.labeled`, or a word, `IfStatement.qualifier 'un
 and several initializers, and `disable fork`), and the dialects' for their terms and helpers; and whether the target
 allows each, by each dialect's edition of the target's designation (`Framework.Standards.edition_allows`). A grammar
 clause's problem is `<its name> needs <the edition nearest the target that allows it>`, the first after it, else the
-last before it, as C's `Check` names one, or `<its name> is in no edition`, where none does.
+last before it, as C's `Check` names one, or `<its name> is in no edition`, where none does. Where a dialect does not
+represent an edition, whether it allows a grammar clause is guessed from the dialect's flagged neighbours by revision
+(`Framework.Standards.edition_allows`), as C's `Check` reads one.
 
 `validate`'s rules, each 0.3's where one stands, located at the item, statement, clause, row or part:
 
@@ -84,8 +89,11 @@ last before it, as C's `Check` names one, or `<its name> is in no edition`, wher
   event triggers, productions, covergroups, coverpoints, bins, transitions and delays. The rules of 0.3's kinds that
   are now mbse-expressions' (an identifier's spelling, a system name, a struct's qualifier, an enumeration's range, a
   distribution's item, a repeated assignment pattern, `super.new(default)`, a predicate, a structure pattern, a stream's
-  `with` and a conditional directive's condition) are the dialects' and reported as they validate them. 0.3 had no
-  rule of a dangling `else`, and `validate` has none;
+  `with` and a conditional directive's condition) are the dialects' and reported as they validate them;
+- the dangling `else`, as C's `Check` has it, which 0.3 had not, as the user decided (stage 5, Decided, 8): an `if`
+  without `else` ending the consequence of an `if` with one, through the statements that end with a statement of
+  their own (a loop's, a timed or a `wait` statement's body, a label's or attributes' statement), since `Print` writes
+  it without `begin` and `end`, and the `else` read again would be the inner `if`'s;
 - invalid syntax, as the user decided that a parse keeps it and validation reports it: each
   `Programs.SystemVerilog.Error`, `invalid syntax '<its text>'`, as mbse-expressions words an `error` term's
   (`Terms.invalid_problems`), located at the error, the items and statements recovered in its `body` each checked and
@@ -117,7 +125,7 @@ from mbse.Expressions.SystemVerilog.Preprocessor import Expressions as SVPreproc
 from mbse.Expressions.SystemVerilog.Types import Expressions as SVTypes
 
 from ..C.Check import _a, _bound, _branch, _check, _kind, _read, _terms, _unique, _walk
-from .Standards import DIALECTS, EDITIONS
+from .Standards import DIALECTS
 from .Statements import CHOICES, ITEMS, KINDS, LANGUAGE, STATEMENTS
 
 __all__ = ["check", "check_file", "validate", "validate_file"]
@@ -142,12 +150,21 @@ def _records(unit: Any) -> Iterator[tuple[str, str | None, Any, str, Any]]:
 # --- Editions ---
 
 
+def _place(standard: Any) -> tuple[Any, ...]:
+    """Where an edition the language covers stands: by its standard's number, then its revision, as mbse-expressions
+    places an edition among its standard's, so IEEE 1364's before IEEE 1800's, which share a year (IEEE Std 1364-2005
+    and IEEE Std 1800-2005) *(agent)*."""
+    found = ExpressionStandards.properties(standard)
+    return found["number"], found["revision"][1]  # type: ignore[index]
+
+
 class _Availability:
-    """What the store's standards say of the target edition, as C's `Check` reads them, the editions placed by their
-    order in `Standards.EDITIONS`, oldest first, IEEE 1364's then IEEE 1800's, rather than by their years, which the
-    two standards share (IEEE Std 1364-2005 and IEEE Std 1800-2005) *(agent)*: each kind's schema's editions, by its
-    schema's name; and each grammar clause the target forbids, by its kind's schema's name, with its dialect and its
-    problem."""
+    """What the store's standards say of the target edition, as C's `Check` reads them, the editions the language
+    covers placed by their standard's number, then their revision, oldest first (`_place`), an edition that
+    `Standards.EDITIONS` does not list among them: each kind's schema's editions, by its schema's name; and each grammar
+    clause the target forbids, by its kind's schema's name, with its dialect and its problem. A grammar clause is read
+    against its dialect's edition of each edition's designation, or, where its dialect does not represent it, guessed
+    from the dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`)."""
 
     def __init__(self, store: Any, edition: str):
         language = store.singleton(LANGUAGE)
@@ -155,7 +172,7 @@ class _Availability:
         if target is None:
             raise LookupError(f"{LANGUAGE} covers no edition {edition!r}: run Standards.prepare on the store")
         covered = ExpressionStandards.standards(language)
-        self.order = [designation for designation, *_ in EDITIONS.values() if designation in covered]
+        self.order = sorted(covered, key=lambda designation: _place(covered[designation]))
         self.names = [ExpressionStandards.tags(covered[designation])[-1] for designation in self.order]
         self.revisions = [ExpressionStandards.properties(covered[designation])["revision"]
                           for designation in self.order]
@@ -492,16 +509,39 @@ def _own(kind: str, held: dict[str, Any]) -> list[str]:
     return []
 
 
+_DANGLING = {"IfStatement": "consequence", "ForStatement": "body", "WhileStatement": "body", "RepeatStatement": "body",
+             "ForeverStatement": "body", "ForeachStatement": "body", "TimedStatement": "body", "WaitStatement": "body",
+             "LabeledStatement": "statement", "AttributedStatement": "statement"}
+"""The statements that end with a statement of their own, by the property that holds it, as C's `Check` has them: an
+`if`'s, its consequence (or its alternative, where it has one)."""
+
+
+def _dangles(statement: Any) -> bool:
+    """Whether a statement ends with an `if` without `else`, which would take an `else` written after it."""
+    while statement is not None:
+        _, _, record = _branch(statement)
+        kind, held = _kind(record), Objects.properties(record)
+        if kind not in _DANGLING:
+            return False
+        if kind == "IfStatement" and "alternative" not in held:
+            return True
+        statement = held.get("alternative" if kind == "IfStatement" else _DANGLING[kind])
+    return False
+
+
 def _rules(kind: str, held: dict[str, Any], where: str) -> list[str]:
     """An item's, a statement's or a part's own problems, given its kind, its properties that are set and its place:
-    what it needs, its words, where it holds fewer kinds than its union, and its own rules."""
+    what it needs, its words, where it holds fewer kinds than its union, its own rules, and the dangling `else`."""
     needs = [name for name in _NEEDS.get(kind, ()) if name not in held
              and not (kind == "DelayControl" and held.get("step") is True)]  # `#1step` has no value
     problems = [f"{where}: {_a(kind)} needs {_a(name)}" for name in needs]
     problems += [f"{where}: {kind}.{name} cannot be {held[name]!r}" for name, words in CHOICES.get(kind, {}).items()
                  if name in held and held[name] not in words]
     problems += _placed(kind, held, where)
-    return problems + [f"{where}: {problem}" for problem in _own(kind, held)]
+    problems += [f"{where}: {problem}" for problem in _own(kind, held)]
+    if kind == "IfStatement" and "alternative" in held and _dangles(held.get("consequence")):
+        problems.append(f"{where}: an if without else ends the consequence, and would take the else")
+    return problems
 
 
 def _validated(term: Any) -> list[str]:
