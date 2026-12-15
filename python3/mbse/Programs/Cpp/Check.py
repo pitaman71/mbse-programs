@@ -26,8 +26,9 @@ What an edition has is read from data, as C's: a statement, declaration, clause 
 standard of that edition's designation, among those `Programs.Cpp` covers, lists its schema (`Standards`); a term's
 kind, where one of `Cpp`'s, `Cpp Types`' or `C Preprocessor`'s of C++'s designations does (`Standards.DIALECTS`):
 C++20's `requires`, `co_await`, `co_yield` and designated initializers, C++23's `#elifdef` and `#elifndef`
-(`elifdefdirective`), and C++17's `__has_include` (`hasincludeexpression`), in every edition. A kind no standard lists
-is not checked: GNU's extensions, a part or a helper, and invalid syntax, a `Programs.Cpp.Error` and an `error` or
+(`elifdefdirective`), and C++17's `__has_include` (`hasincludeexpression`), in every edition; and, where a dialect
+does not represent the edition (a C++26 written by hand in the language), as its neighbours' flagged entries guess
+(`Framework.Standards.edition_has`), as C's. A kind no standard lists is not checked: GNU's extensions, a part or a helper, and invalid syntax, a `Programs.Cpp.Error` and an `error` or
 `missing` term, which `validate` reports, as C's *(agent)*. A kind's problem is
 `<kind> needs <the first edition that has it>`.
 

@@ -42,8 +42,9 @@ Decided by the agent where the port left it open, each *(agent)*:
   listed is refused, TypeError, rather than printed wrong.
 - **Invalid syntax prints as written**, as for TypeScript 5: an `Error` where a statement or a member stands, its text,
   its first line at its level and the others as the source indented them, and nothing for the statements recovered
-  within it, which its text holds already; where a `for`'s initializer stands, its text in its place. An `error` or a
-  `missing` term, as `Text.Printer` writes it.
+  within it, which its text holds already; where a `for`'s initializer stands, its text in its place; an `Error` with no
+  text, nothing, and an attributed statement holding one its attributes' line alone, as SystemVerilog's `Print` prints
+  them. An `error` or a `missing` term, as `Text.Printer` writes it.
 """
 
 from __future__ import annotations
@@ -359,8 +360,12 @@ class Printer(Text.Printer):
         return [f"{_INDENT * outer}{head}:", *self.statement_lines(statement, level)]
 
     def attributed(self, node: Any, level: int) -> list[str]:
+        """A statement with its attributes, which start its first line; the attributes' line alone where the statement
+        prints none (an `Error` with no text), as SystemVerilog's `Print` prints one."""
         inner = self.statement_lines(_one(node.statement), level)
         head = " ".join(self.written(a) for a in _many(node.attributes))
+        if not inner:
+            return [_INDENT * level + head]
         rest = inner[0].lstrip()
         inner[0] = f"{_INDENT * level}{head}{'' if rest == ';' else ' '}{rest}"
         return inner

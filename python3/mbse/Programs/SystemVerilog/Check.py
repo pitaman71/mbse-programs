@@ -39,10 +39,12 @@ records as C's `Check` does (`Objects.properties`, `Terms.kind_of`), and reuses 
 What an edition has is read from data, as mbse-expressions records it (mbse-basis [CAP-268: standards as tagged
 data](mbse:mbse-basis/docs/capabilities/CAP-268.md#decided)): an item, statement, clause, row or part is available where
 a standard of that edition's designation that `Programs.SystemVerilog` covers lists its schema (`Standards.ONLY`, from
-0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`). A kind no
-standard lists is not checked: invalid syntax, a `Programs.SystemVerilog.Error` and an `error` or `missing` term, which
-`validate` reports. A kind's problem is `<kind> needs <the first edition that has it>`, an item's or a statement's kind
-by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions the language covers
+0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`); and, where a
+dialect does not represent the edition, as its neighbours' flagged entries guess (`Framework.Standards.edition_has`),
+as C's `Check` reads a kind, as the user decided. A kind no standard lists is not checked: invalid syntax, a
+`Programs.SystemVerilog.Error` and an `error` or `missing` term, which `validate` reports. A kind's problem is
+`<kind> needs <the first edition that has it>`, an item's or a statement's kind by its name (`PackageDeclaration`), a
+term's by its tag (`streamingconcatenation`). The editions the language covers
 are placed by their standard's number, then their revision, as mbse-expressions places an edition among its
 standard's (`Framework.Standards.edition_allows`), so IEEE 1364's before IEEE 1800's, and not by year alone, which IEEE
 Std 1364-2005 and IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after
@@ -161,10 +163,12 @@ def _place(standard: Any) -> tuple[Any, ...]:
 class _Availability:
     """What the store's standards say of the target edition, as C's `Check` reads them, the editions the language
     covers placed by their standard's number, then their revision, oldest first (`_place`), an edition that
-    `Standards.EDITIONS` does not list among them: each kind's schema's editions, by its schema's name; and each grammar
-    clause the target forbids, by its kind's schema's name, with its dialect and its problem. A grammar clause is read
-    against its dialect's edition of each edition's designation, or, where its dialect does not represent it, guessed
-    from the dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`)."""
+    `Standards.EDITIONS` does not list among them: each kind a standard lists, by its schema's name, with its schema
+    and the dialects whose standards list it; and each grammar clause the target forbids, by its kind's schema's name,
+    with its dialect and its problem. A kind and a grammar clause are each read against its dialect's edition of each
+    edition's designation, or, where its dialect does not represent it, guessed from the dialect's flagged neighbours
+    by revision (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`), as C's `Check` reads
+    them."""
 
     def __init__(self, store: Any, edition: str):
         language = store.singleton(LANGUAGE)
@@ -177,18 +181,19 @@ class _Availability:
         self.revisions = [ExpressionStandards.properties(covered[designation])["revision"]
                           for designation in self.order]
         self.target = self.order.index(ExpressionStandards.designation_of(target))  # type: ignore[arg-type]
-        self.editions: dict[str, set[int]] = {}
+        self.listed: dict[str, tuple[Any, dict[str, Any]]] = {}
+        self.having: dict[str, list[int]] = {}
         self.clauses: dict[str, dict[str, tuple[Any, dict[str, str]]]] = {}
         for dialect in DIALECTS:
             singleton = store.singleton(dialect)
             standards = ExpressionStandards.standards(singleton)
             if not standards:
                 raise LookupError(f"{dialect} covers no edition: run Standards.prepare on the store")
-            for index, designation in enumerate(self.order):
+            for designation in self.order:
                 if designation not in standards:  # a dialect of IEEE 1800's alone: `Assertions`, `Constraints`, ...
                     continue
                 for kind in ExpressionStandards.kinds(standards[designation]):
-                    self.editions.setdefault(kind.name, set()).add(index)
+                    self.listed.setdefault(kind.name, (kind, {}))[1][dialect] = singleton
             self._forbidden(dialect, singleton)
 
     def _forbidden(self, dialect: str, singleton: Any) -> None:
@@ -209,11 +214,18 @@ class _Availability:
 
     def kind(self, schema: str, what: str) -> list[str]:
         """The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no
-        standard lists it."""
-        editions = self.editions.get(schema)
-        if not editions or self.target in editions:
+        standard lists it. Each edition has it where a dialect listing it has it in that edition, or, not representing
+        that edition, is guessed to (`Framework.Standards.edition_has`), as C's `Check` reads it; its problem names
+        the first that has it."""
+        if schema not in self.listed:
             return []
-        return [f"{what} needs {self.names[min(editions)]}"]
+        if schema not in self.having:
+            kind, singletons = self.listed[schema]
+            self.having[schema] = [index for index, designation in enumerate(self.order) if any(
+                ExpressionStandards.edition_has(singleton, designation, self.revisions[index],  # type: ignore[arg-type]
+                                                kind) for singleton in singletons.values())]
+        having = self.having[schema]
+        return [] if self.target in having else [f"{what} needs {self.names[min(having)]}"]
 
     def grammar_clauses(self, record: Any) -> list[str]:
         """The problems of the grammar clauses a record takes that the target forbids, in its dialect's order."""

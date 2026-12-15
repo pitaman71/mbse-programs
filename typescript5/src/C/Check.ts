@@ -35,11 +35,14 @@
  * Preprocessor` does (`Standards.DIALECTS`), of that designation, a dialect's editions of another language (C
  * Preprocessor's C++ editions) not read: C23's attribute declarations, `nullptr` (a `constant`), `#elifdef` and
  * `__has_include` (`hasincludeexpression`); and `_Pragma("...")`, C Preprocessor's `pragmaexpression`, which every edition
- * has. A kind no standard lists is not checked: GNU's extensions (`asm`, a statement expression, `__extension__`, a label
- * as a value, `&&l`, C's `labeladdressexpression`), outside every edition, as mbse-expressions' `C` marks them, a part or
- * a helper (GNU's asm label, C Types' `AsmLabel`, among them), and invalid syntax, a `Programs.C.Error` and an `error` or
- * `missing` term, which `validate` reports *(agent)*. A kind's problem is `<kind> needs <the first edition that has it>`:
- * a statement's kind by its name (`AttributeDeclaration`), a term's by its tag (`constant`).
+ * has. Where a dialect does not represent an edition the language covers (a C2y written by hand in the language), whether
+ * it has a kind is guessed from the dialect's neighbours' flagged entries (`Framework.Standards.edition_has`), as the
+ * user decided, as a grammar clause is, below. A kind no standard lists is not checked: GNU's extensions (`asm`, a
+ * statement expression, `__extension__`, a label as a value, `&&l`, C's `labeladdressexpression`), outside every
+ * edition, as mbse-expressions' `C` marks them, a part or a helper (GNU's asm label, C Types' `AsmLabel`, among them),
+ * and invalid syntax, a `Programs.C.Error` and an `error` or `missing` term, which `validate` reports *(agent)*. A
+ * kind's problem is `<kind> needs <the first edition that has it>`: a statement's kind by its name
+ * (`AttributeDeclaration`), a term's by its tag (`constant`).
  *
  * What an edition changes within a kind is read from data too, its grammar clauses (mbse-basis [grammar clauses by
  * version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md#decided)), each an edition allows or forbids: for each statement,
@@ -226,22 +229,26 @@ function _year(standard: any): bigint {
   return (ExpressionStandards.properties(standard).get("revision") as [string, bigint])[1];
 }
 
-/** What the store's standards say of the target edition: each kind's schema's editions' years, by its schema's
- * name, among the editions the language covers by designation (a dialect's other editions, C Preprocessor's C++
- * editions in C's, not read); and each grammar clause the target forbids, by its kind's schema's name, with its
- * dialect and its problem. `language` is the singleton covering the editions, `edition` the target's common name or
- * designation, and `dialects` the singletons whose standards list kinds and whose grammar clauses `check` reads
- * *(agent: parameters, so that `Programs.Cpp.Check` reuses it)*.
+/** What the store's standards say of the target edition: each kind a standard lists, among the editions the
+ * language covers by designation (a dialect's other editions, C Preprocessor's C++ editions in C's, not read), by
+ * its schema's name, with its schema and the dialects whose standards list it; and each grammar clause the target
+ * forbids, by its kind's schema's name, with its dialect and its problem. `language` is the singleton covering the
+ * editions, `edition` the target's common name or designation, and `dialects` the singletons whose standards list
+ * kinds and whose grammar clauses `check` reads *(agent: parameters, so that `Programs.Cpp.Check` reuses it)*.
  *
- * A grammar clause is read against its dialect's edition of the target's designation, or, where its dialect does not
- * represent it, guessed from the dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`). */
+ * A kind and a grammar clause are each read against its dialect's edition of each edition's designation, or, where
+ * its dialect does not represent it, guessed from the dialect's flagged neighbours by revision
+ * (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`): so an edition the language covers and
+ * its dialects do not, a hand-written C2y, has the kinds its nearest neighbour has, as the user decided. */
 export class _Availability {
   readonly target: bigint;
   readonly covered: Map<string, any>;
   readonly edition: string;
   readonly years: Map<string, bigint>;
   readonly names: Map<bigint, string>;
-  readonly versions = new Map<string, Set<bigint>>();
+  readonly editions: [string, [string, unknown], bigint][];
+  readonly listed = new Map<string, [unknown, Map<string, any>]>();
+  readonly having = new Map<string, bigint[]>();
   readonly clauses = new Map<string, Map<string, [any, Map<string, string>]>>();
 
   constructor(store: any, language: string, edition: string, dialects: readonly string[]) {
@@ -254,6 +261,8 @@ export class _Availability {
     this.edition = ExpressionStandards.tags(target).at(-1)!;
     this.years = new Map([...covered.values()].map((s) => [ExpressionStandards.tags(s).at(-1)!, _year(s)]));
     this.names = new Map([...this.years].map(([name, year]) => [year, name]));
+    this.editions = [...covered].map(([designation, own]) =>
+      [designation, ExpressionStandards.properties(own).get("revision") as [string, unknown], _year(own)]);
     for (const dialect of dialects) {
       const singleton = store.singleton(dialect);
       const standards = ExpressionStandards.standards(singleton);
@@ -261,8 +270,8 @@ export class _Availability {
       for (const [designation, standard] of standards) {
         if (!covered.has(designation)) continue; // another language's, as C Preprocessor's C++ editions are C's
         for (const kind of ExpressionStandards.kinds(standard) as { name: string }[]) {
-          if (!this.versions.has(kind.name)) this.versions.set(kind.name, new Set());
-          this.versions.get(kind.name)!.add(_year(standard));
+          if (!this.listed.has(kind.name)) this.listed.set(kind.name, [kind, new Map()]);
+          this.listed.get(kind.name)![1].set(dialect, singleton);
         }
       }
       this._forbidden(dialect, singleton);
@@ -295,11 +304,21 @@ export class _Availability {
   }
 
   /** The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no
-   * standard lists it. */
+   * standard lists it. Each edition the language covers has it where a dialect listing it has it in that edition,
+   * or, not representing that edition, is guessed to (`Framework.Standards.edition_has`); its problem names the
+   * first that has it. */
   kind(schema: string, what: string): string[] {
-    const versions = this.versions.get(schema);
-    if (versions === undefined || versions.has(this.target)) return [];
-    const first = [...versions].sort((x, y) => Number(x - y))[0]!; // Python's min
+    const listed = this.listed.get(schema);
+    if (listed === undefined) return [];
+    if (!this.having.has(schema)) {
+      const [kind, singletons] = listed;
+      this.having.set(schema, this.editions.filter(([designation, revision]) => [...singletons.values()].some(
+        (singleton) => ExpressionStandards.editionHas(singleton, designation, revision, kind)))
+        .map(([, , year]) => year));
+    }
+    const having = this.having.get(schema)!;
+    if (having.includes(this.target)) return [];
+    const first = [...having].sort((x, y) => Number(x - y))[0]!; // Python's min
     return [`${what} needs ${this.names.get(first)}`];
   }
 

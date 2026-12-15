@@ -40,10 +40,12 @@
  * What an edition has is read from data, as mbse-expressions records it (mbse-basis [CAP-268: standards as tagged
  * data](mbse:mbse-basis/docs/capabilities/CAP-268.md#decided)): an item, statement, clause, row or part is available where
  * a standard of that edition's designation that `Programs.SystemVerilog` covers lists its schema (`Standards.ONLY`, from
- * 0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`). A kind no
- * standard lists is not checked: invalid syntax, a `Programs.SystemVerilog.Error` and an `error` or `missing` term, which
- * `validate` reports. A kind's problem is `<kind> needs <the first edition that has it>`, an item's or a statement's kind
- * by its name (`PackageDeclaration`), a term's by its tag (`streamingconcatenation`). The editions the language covers
+ * 0.3's `SINCE`); a term's kind, or a helper's, where one of the six dialects' does (`Standards.DIALECTS`); and, where a
+ * dialect does not represent the edition, as its neighbours' flagged entries guess (`Framework.Standards.edition_has`),
+ * as C's `Check` reads a kind, as the user decided. A kind no standard lists is not checked: invalid syntax, a
+ * `Programs.SystemVerilog.Error` and an `error` or `missing` term, which `validate` reports. A kind's problem is
+ * `<kind> needs <the first edition that has it>`, an item's or a statement's kind by its name (`PackageDeclaration`), a
+ * term's by its tag (`streamingconcatenation`). The editions the language covers
  * are placed by their standard's number, then their revision, as mbse-expressions places an edition among its
  * standard's (`Framework.Standards.edition_allows`), so IEEE 1364's before IEEE 1800's, and not by year alone, which IEEE
  * Std 1364-2005 and IEEE Std 1800-2005 share *(agent)*: so `SystemVerilog-2005` is the first edition after
@@ -159,16 +161,18 @@ function _place(standard: any): [string, bigint] {
 
 /** What the store's standards say of the target edition, as C's `Check` reads them, the editions the language covers
  * placed by their standard's number, then their revision, oldest first (`_place`), an edition that `Standards.EDITIONS`
- * does not list among them: each kind's schema's editions, by its schema's name; and each grammar clause the target
- * forbids, by its kind's schema's name, with its dialect and its problem. A grammar clause is read against its
- * dialect's edition of each edition's designation, or, where its dialect does not represent it, guessed from the
- * dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`). */
+ * does not list among them: each kind a standard lists, by its schema's name, with its schema and the dialects whose
+ * standards list it; and each grammar clause the target forbids, by its kind's schema's name, with its dialect and its
+ * problem. A kind and a grammar clause are each read against its dialect's edition of each edition's designation, or,
+ * where its dialect does not represent it, guessed from the dialect's flagged neighbours by revision
+ * (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`), as C's `Check` reads them. */
 class _Availability {
   readonly order: string[];
   readonly names: string[];
   readonly revisions: [string, unknown][];
   readonly target: number;
-  readonly editions = new Map<string, Set<number>>();
+  readonly listed = new Map<string, [unknown, Map<string, any>]>();
+  readonly having = new Map<string, number[]>();
   readonly clauses = new Map<string, Map<string, [any, Map<string, string>]>>();
 
   constructor(store: any, edition: string) {
@@ -191,12 +195,12 @@ class _Availability {
       const singleton = store.singleton(dialect);
       const standards = ExpressionStandards.standards(singleton);
       if (standards.size === 0) throw new LookupError(`${dialect} covers no edition: run Standards.prepare on the store`);
-      for (const [index, designation] of this.order.entries()) {
+      for (const designation of this.order) {
         const standard = standards.get(designation);
         if (standard === undefined) continue; // a dialect of IEEE 1800's alone: `Assertions`, `Constraints`, ...
         for (const kind of ExpressionStandards.kinds(standard) as { name: string }[]) {
-          if (!this.editions.has(kind.name)) this.editions.set(kind.name, new Set());
-          this.editions.get(kind.name)!.add(index);
+          if (!this.listed.has(kind.name)) this.listed.set(kind.name, [kind, new Map()]);
+          this.listed.get(kind.name)![1].set(dialect, singleton);
         }
       }
       this._forbidden(dialect, singleton);
@@ -224,11 +228,19 @@ class _Availability {
   }
 
   /** The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no standard
-   * lists it. */
+   * lists it. Each edition has it where a dialect listing it has it in that edition, or, not representing that
+   * edition, is guessed to (`Framework.Standards.edition_has`), as C's `Check` reads it; its problem names the first
+   * that has it. */
   kind(schema: string, what: string): string[] {
-    const editions = this.editions.get(schema);
-    if (editions === undefined || editions.has(this.target)) return [];
-    return [`${what} needs ${this.names[Math.min(...editions)]}`];
+    const listed = this.listed.get(schema);
+    if (listed === undefined) return [];
+    if (!this.having.has(schema)) {
+      const [kind, singletons] = listed;
+      this.having.set(schema, [...this.order.keys()].filter((index) => [...singletons.values()].some(
+        (singleton) => ExpressionStandards.editionHas(singleton, this.order[index]!, this.revisions[index]!, kind))));
+    }
+    const having = this.having.get(schema)!;
+    return having.includes(this.target) ? [] : [`${what} needs ${this.names[Math.min(...having)]}`];
   }
 
   /** The problems of the grammar clauses a record takes that the target forbids, in its dialect's order. */

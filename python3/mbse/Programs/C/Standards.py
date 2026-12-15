@@ -29,7 +29,9 @@ them as mbse-expressions records its dialects' (mbse-basis [CAP-268: standards a
   them.
 
 A kind's availability is then read as mbse-expressions' are (`Expressions.Framework.Standards`): `kinds(standard)`
-lists an edition's, and a kind is available in an edition where some dialect's standard of that designation lists it.
+lists an edition's, and a kind is available in an edition where some dialect's standard of that designation lists it,
+or, where a dialect does not represent the edition, where its neighbours' flagged entries guess it is
+(`edition_has`).
 What an edition changes within a kind is a grammar clause, an alternative within a production of C's grammar, as the
 user decided (mbse-basis [grammar clauses by version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md#decided), "No
 minimum versions": "PEP 614 removing a restriction is still a conditional clause just with an opposite sense of version
