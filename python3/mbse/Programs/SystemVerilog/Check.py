@@ -118,7 +118,7 @@ from mbse.Expressions.SystemVerilog.Types import Expressions as SVTypes
 
 from ..C.Check import _a, _bound, _branch, _check, _kind, _read, _terms, _unique, _walk
 from .Standards import DIALECTS, EDITIONS
-from .Statements import CHOICES, ITEMS, KINDS, LANGUAGE, LISTED, STATEMENTS
+from .Statements import CHOICES, ITEMS, KINDS, LANGUAGE, STATEMENTS
 
 __all__ = ["check", "check_file", "validate", "validate_file"]
 
@@ -278,7 +278,6 @@ _NEEDS: dict[str, tuple[str, ...]] = {
 }
 """The properties each kind needs set: those 0.3's validation required, being neither optional, a list nor a flag."""
 
-_UNITS = frozenset(tag.lower() for tag in (*ITEMS, *LISTED))
 _LIMITED = {
     "ClockingDeclaration": ("DefaultSkew", "ClockingSignals", "PropertyDeclaration", "SequenceDeclaration",
                             "LetDeclaration", "AttributedItem", "Directive", "Comment"),
