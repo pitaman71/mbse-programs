@@ -28,6 +28,8 @@
     "./C/*": "./src/C/*.ts",
     "./Cpp": "./src/Cpp/index.ts",
     "./Cpp/*": "./src/Cpp/*.ts",
+    "./SystemVerilog": "./src/SystemVerilog/index.ts",
+    "./SystemVerilog/*": "./src/SystemVerilog/*.ts",
     "./Ccpp": "./src/Ccpp/index.ts",
     "./Ccpp/*": "./src/Ccpp/*.ts",
     "./Python": "./src/Python/index.ts",
