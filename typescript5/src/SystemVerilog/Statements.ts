@@ -33,15 +33,20 @@
  *   (`UdpEntry`), listed among directives and comments (`Programs.SystemVerilog.Rule`, `Entry`) *(agent)*.
  * - **Directives** are items and statements (`Directive`, its `directive` the `Preprocessor` term), as the user decided
  *   for C ("3(a)"), where items and statements are listed, and among rules and entries; within a constraint block, the
- *   `Constraints` terms that the dialect lists. **Comments** are items and statements (`Comment`, its `text` without
+ *   `Constraints` terms that the dialect lists. Where a term holds items or statements, a property of the term holds
+ *   them, as the user decided for C ("the crossover should be modeled as a property of T_A"), of an open union of
+ *   mbse-expressions' that `install` extends: a conditional directive's `group`, of
+ *   `Expressions.SystemVerilog.Preprocessor.Group`, the lines it governs where it stands among items or statements,
+ *   extended with `Programs.SystemVerilog.Group` (`group`), its items and statements, as C's `Group` extends C
+ *   Preprocessor's. **Comments** are items and statements (`Comment`, its `text` without
  *   its delimiters, `block` where written `/* *\/`, `trailing` where it ends the line of what is before it) where those
  *   are.
  * - **Parts that hold no statement**, value objects of what holds them: ports (the union `Port`), parameter
  *   assignments, type assignments, strengths, import items, modport items and their members, task and function ports
  *   (`TfPort`), instances and connections, gate instances, a primitive's ports and initial state, specify parameters,
  *   timing check events, a randsequence's rules and their items, assertion ports, clocking signals and skews, a
- *   covergroup's sample function, bins' initializers and selections, and timing controls (`Timing`: a delay, a cycle
- *   delay, a repeated event control, a block event control, or the family's event control).
+ *   covergroup's sample function, bins' initializers and selections, timing controls (`Timing`: a delay, a cycle
+ *   delay, a repeated event control, a block event control, or the family's event control), and the `Group` above.
  * - **Where a grammar position takes either of several**, a union of them: `Parameter`, `Connection` (an `expression`,
  *   a `Types` term, which lists named connections and empty arguments, or the language's own attributed and wildcard
  *   connections), `ModportMember`, `Prototype`, `Strength`, `Timing`, `CaseClause`, `ForInit`, `ConfigClause`,
@@ -115,7 +120,8 @@ export const INITIALIZERS: readonly string[] = [
   "BinsValues", "BinsTransitions", "BinsDefault", "BinsExpression"];
 
 /** The parts that hold no statement, value objects of what holds them, but a randsequence's code (`ProductionCode`),
- * which holds items and statements as a block does. */
+ * which holds items and statements as a block does, and a conditional directive's group (`Group`), which holds the
+ * items and statements it governs. */
 export const PARTS: readonly string[] = [
   "AttributedPort", "AnsiPort", "InterfacePort", "PortReference", "PortConcatenation", "ExplicitPort", "WildcardPort",
   "EmptyPort", "ExplicitAnsiPort", "ConfigCell", "ConfigLiblist", "ConfigUse", "ParamAssignment", "TypeAssignment",
@@ -126,7 +132,7 @@ export const PARTS: readonly string[] = [
   "ClockingSignal", "ClockingSkew", "SampleFunction", "BinsValues", "BinsTransitions", "BinsDefault", "BinsExpression",
   "TransitionSequence", "TransitionStep", "BinsOf", "BinaryBinsSelect", "NotBinsSelect", "ParenthesizedBinsSelect",
   "MatchesBinsSelect", "FilteredBinsSelect", "DelayControl", "CycleDelay", "RepeatEventControl", "BlockEventControl",
-  "BlockEvent"];
+  "BlockEvent", "Group"];
 
 export const UNIONS: readonly string[] = [
   "Item", "Statement", "Port", "Parameter", "Connection", "ModportMember", "Prototype", "Strength", "Timing",
@@ -261,6 +267,7 @@ export function properties(_: any, dialect: any): Record<string, Record<string, 
     AttributedPort: { attributes: _.Attributes, port: _.Port },
     Comment: { block: Bool, text: Str, trailing: Bool },
     Directive: { directive: dialect.Directive },
+    Group: { items: _.Items },
     // source text (A.1): design units, configurations and packages
     ModuleDeclaration: { extern: Bool, keyword: Str, ...without(unit, "extern") },
     InterfaceDeclaration: unit,
@@ -490,7 +497,7 @@ class _Dialect {
 }
 
 /** SystemVerilog's item, statement, clause and row kinds, their parts, its source text and its language's singleton,
- * upserted. */
+ * upserted, and its group added to mbse-expressions' open union. */
 export function install(txn: any): any {
   const S = txn.Schemas, F = txn.Programs.Framework;
   const dialect = new _Dialect(txn);
@@ -523,6 +530,7 @@ export function install(txn: any): any {
 
   return txn.uid("mbse.Programs.SystemVerilog/1").mutations([(mu: any) => mu.upsert((u: any) => u.exists([(p: any) => p
     .symbols({ Language: S.OfObject, SourceText: S.OfObject, Error: S.OfObject,
+      Groups: S.OfUnion,  // mbse-expressions' open union
       ...Object.fromEntries(CONTAINERS.map((name) => [name, S.OfContainer])),
       ...Object.fromEntries(UNIONS.map((name) => [name, S.OfUnion])),
       ...Object.fromEntries([...KINDS, ...PARTS].map((name) => [name, S.OfObject])) })
@@ -579,6 +587,9 @@ export function install(txn: any): any {
       named("TransitionSteps", (_: any) => _.TransitionStep), named("BlockEvents", (_: any) => _.BlockEvent),
       named("NamedTypes", () => dialect.NamedType), named("ForInits", (_: any) => _.ForInit),
       named("TimingCheckArguments", (_: any) => _.TimingCheckArgument),
+      // mbse-expressions' open union, given this grammar's group
+      (_: any) => _.Groups.name("Expressions.SystemVerilog.Preprocessor.Group").branches([
+        (t: any) => t.name("group").schema([_.Group])]),
       // the kinds and their parts, each with its properties (`properties`)
       ...KINDS.map((name) => kind(name)), ...PARTS.map((name) => part(name)),
     ])]))]);

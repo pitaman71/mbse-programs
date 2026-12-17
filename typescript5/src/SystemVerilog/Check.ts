@@ -31,9 +31,11 @@
  * term's, helper's or kind's record of mbse-expressions' family, the place of the outermost one that holds it, within its
  * item, statement or part (`items[0].items[1].body.condition`, `items[2].directive`, `items[0].ports[0].type`). So:
  * `items[0].items[1]: AlwaysConstruct.keyword 'always_ff' needs SystemVerilog-2005`, `items[0]: PackageDeclaration needs
- * SystemVerilog-2005`. SystemVerilog's expression grammar holds no statement: the one crossover, a conditional directive's
- * lines where it stands among items or statements, has no open union in mbse-expressions yet, and `Parse` keeps such a
- * directive as invalid syntax, an `Error` whose `body` holds the items it recovered (the reported gap). This module reads
+ * SystemVerilog-2005`. SystemVerilog's expression grammar holds no statement but in one place, the crossover: a
+ * conditional directive's group (`Programs.SystemVerilog.Group`), the items and statements it governs where it stands
+ * among items or statements, which are checked and validated as items and statements, located through the term's place
+ * (`items[3].directive.group.items[0]`, `items[3].directive.alternative.group.items[0]`), as C's `Check` locates a
+ * group's statements. This module reads
  * records as C's `Check` does (`Objects.properties`, `Terms.kind_of`), and reuses its reading (`_walk`, `_branch`,
  * `_terms`) and its checking of kinds and grammar clauses (`_check`), as C++'s `Check` reuses them.
  *
@@ -133,9 +135,9 @@ const { repr } = Repr;
 /** An edition by the pair of its standard's number and its revision's year, as Python's tuple: `[1800, 2023]`. */
 export type Edition = readonly number[];
 
-/** The schemas that have an item's or a statement's place: items, statements, clauses, rows, directives, comments and
- * invalid syntax. */
-const _HOLDERS: ReadonlySet<string> = new Set([...KINDS, "Error"].map((kind) => `${LANGUAGE}.${kind}`));
+/** The schemas that have an item's or a statement's place: items, statements, clauses, rows, directives, comments,
+ * invalid syntax and a conditional directive's group, which holds items and statements. */
+const _HOLDERS: ReadonlySet<string> = new Set([...KINDS, "Error", "Group"].map((kind) => `${LANGUAGE}.${kind}`));
 /** The family's dialects, by the name their schemas' names hold (`Expressions.SystemVerilog.Types.NamedType`). */
 const _FAMILY: ReadonlyMap<string, { problems(node: any): string[]; DIALECT: any }> = new Map<string, any>([
   ["Expressions", SVExpressions], ["Types", SVTypes], ["Patterns", SVPatterns], ["Assertions", SVAssertions],

@@ -38,8 +38,11 @@ from typing import Any
 
 from mbse.Expressions.Framework import Objects, Terms
 from mbse.Expressions.SystemVerilog.Assertions import Text as AssertionsText
+from mbse.Expressions.SystemVerilog.Constraints import Text as ConstraintsText
 from mbse.Expressions.SystemVerilog.Expressions import Text
 from mbse.Expressions.SystemVerilog.Expressions.Text import IMPLY
+from mbse.Expressions.SystemVerilog.Patterns import Text as PatternsText
+from mbse.Expressions.SystemVerilog.Preprocessor import Text as PreprocessorText
 from mbse.Expressions.SystemVerilog.Types import Text as TypesText
 from mbse.Schemas.Framework import Schemas
 
@@ -54,6 +57,10 @@ _SIMPLE_DELAYS = ("literal", "constant", "nameexpression", "parenthesizedexpress
 _SIMPLE_CYCLES = ("literal", "constant", "nameexpression", "parenthesizedexpression", "macrousage")
 _NON_ANSI = ("PortReference", "PortConcatenation", "ExplicitPort", "EmptyPort", "WildcardPort")
 _BLOCKS = ("SeqBlock", "ParBlock")
+_CONDITIONALS = ("ifdefdirective", "elsifdirective", "elsedirective")
+"""The terms whose group this printer writes: a conditional directive's branches."""
+_TEXTS = (Text, TypesText, PatternsText, AssertionsText, ConstraintsText, PreprocessorText)
+"""The family's `Text` modules, in the order its printer merges their tables (`Text.printer`)."""
 _MULTILINE = ("ModuleDeclaration", "InterfaceDeclaration", "ProgramDeclaration", "PackageDeclaration",
               "CheckerDeclaration", "UdpDeclaration", "SpecifyBlock", "ConfigDeclaration", "ClassDeclaration",
               "ConstraintDeclaration", "PropertyDeclaration", "SequenceDeclaration", "ClockingDeclaration",
@@ -118,6 +125,8 @@ def _multiline(node: _R) -> bool:
     kind = node.kind
     if kind == "AttributedItem":
         return _multiline(node.item)
+    if kind == "Directive":  # a conditional, as among a constraint block's items
+        return Terms.kind_of(node.directive)[0] == "ifdefdirective"
     if kind in ("FunctionDeclaration", "TaskDeclaration"):
         return not _prototype(node)
     if kind == "Coverpoint":
@@ -127,12 +136,40 @@ def _multiline(node: _R) -> bool:
     return kind in _MULTILINE
 
 
+class _Terms(Text.Printer):
+    """The family's printer (`Text.printer`), but for a conditional directive's group, which it writes as the lines of
+    its items and statements, by `printer`, at the level of the directive being printed, as C's `Print` writes C's
+    groups. It keeps the record of each conditional it reads, since `Text.Printer` reads a term as its `Terms.Node`,
+    which keeps none."""
+
+    def __init__(self, printer: Printer):
+        super().__init__(*({tag: each for module in _TEXTS for tag, each in getattr(module, table).items()}
+                           for table in ("TEXTS", "PRECEDENCE", "INLINE")))
+        self.printer = printer
+        self.records: dict[int, tuple[Any, Any]] = {}  # each conditional read, and its record
+
+    def node(self, value: Any) -> Any:
+        """A term's `Node` (`Text.Printer.node`), a conditional's record kept."""
+        node = super().node(value)
+        if node.kind in _CONDITIONALS:
+            self.records[id(node)] = (node, Terms.kind_of(value)[1])
+        return node
+
+    def group(self, node: Any) -> str:
+        """A conditional directive's group, the items and statements it governs, at the directive's level."""
+        held = _get(self.records[id(node)][1], "group")
+        if held is None:
+            return ""
+        return "\n".join(self.printer.items(_R(Terms.kind_of(held)[1]).items or [], self.printer.level))
+
+
 class Printer:
     """Writes items, statements, clauses and rows as their lines, and their terms and helpers as mbse-expressions'
-    family printer writes them."""
+    family printer writes them, a conditional directive's group as its items' and statements' lines."""
 
     def __init__(self) -> None:
-        self.p = Text.printer()
+        self.p = _Terms(self)
+        self.level = 0  # the level of the directive being printed, where its group's lines stand
 
     # Terms and helpers of the family
 
@@ -252,8 +289,11 @@ class Printer:
         return self.prefixed(f"{_INDENT * level}{self.attributes(node.attributes)}", self.item(inner, level))
 
     def directive(self, node: _R, level: int) -> list[str]:
-        """A directive, at the start of its line."""
-        return self.t(node.directive).split("\n")
+        """A directive, at the start of its line; a conditional's group between its lines, at `level`."""
+        outer, self.level = self.level, level
+        lines = self.t(node.directive).split("\n")
+        self.level = outer
+        return lines
 
     # Design units
 
@@ -624,15 +664,20 @@ class Printer:
         if kind == "foreachconstraint":
             head = self.t(value).split(")", 1)[0] + ")"  # `foreach (array[variables])`, as the family writes it
             return self.constraint_headed(pad + head, node.subterms["body"], level)
-        if kind == "ifdefdirective":  # its branches' constraints laid out as the declaration's, at its level
-            lines = [f"`{'ifndef' if node.attributes.get('negated') else 'ifdef'} {self.macro_condition(node)}"]
-            lines += self.constraint_items(list(node.lists["items"]), level, after=lines)
-            for branch in node.helpers.get("branches", ()):
-                lines.append(f"`elsif {self.macro_condition(branch)}")
+        if kind in _CONDITIONALS:  # each branch's constraints laid out as the declaration's, at its level
+            lines: list[str] = []
+            branch = node
+            while branch is not None:
+                if branch.kind == "ifdefdirective":
+                    lines.append(f"`{'ifndef' if branch.attributes.get('negated') else 'ifdef'} "
+                                 f"{self.macro_condition(branch)}")
+                elif branch.kind == "elsifdirective":
+                    lines.append(f"`elsif {self.macro_condition(branch)}")
+                else:
+                    lines.append("`else")
                 lines += self.constraint_items(list(branch.many), level, after=lines)
-            if node.attributes.get("has_else"):
-                lines.append("`else")
-                lines += self.constraint_items(list(node.lists["alternative"]), level, after=lines)
+                alternative = branch.subterms.get("alternative")
+                branch = None if alternative is None else self.p.node(alternative)
             return [*lines, "`endif"]
         if kind in ("comment", "includedirective", "definedirective", "undefdirective",
                     "timescaledirective", "defaultnettypedirective", "otherdirective", "disabledtext"):

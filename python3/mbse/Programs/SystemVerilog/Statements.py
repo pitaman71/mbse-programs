@@ -32,14 +32,19 @@ Parts of the grammar:
   (`UdpEntry`), listed among directives and comments (`Programs.SystemVerilog.Rule`, `Entry`) *(agent)*.
 - **Directives** are items and statements (`Directive`, its `directive` the `Preprocessor` term), as the user decided
   for C ("3(a)"), where items and statements are listed, and among rules and entries; within a constraint block, the
-  `Constraints` terms that the dialect lists. **Comments** are items and statements (`Comment`, its `text` without its
+  `Constraints` terms that the dialect lists. Where a term holds items or statements, a property of the term holds
+  them, as the user decided for C ("the crossover should be modeled as a property of T_A"), of an open union of
+  mbse-expressions' that `install` extends: a conditional directive's `group`, of
+  `Expressions.SystemVerilog.Preprocessor.Group`, the lines it governs where it stands among items or statements,
+  extended with `Programs.SystemVerilog.Group` (`group`), its items and statements, as C's `Group` extends C
+  Preprocessor's. **Comments** are items and statements (`Comment`, its `text` without its
   delimiters, `block` where written `/* */`, `trailing` where it ends the line of what is before it) where those are.
 - **Parts that hold no statement**, value objects of what holds them: ports (the union `Port`), parameter assignments,
   type assignments, strengths, import items, modport items and their members, task and function ports (`TfPort`),
   instances and connections, gate instances, a primitive's ports and initial state, specify parameters, timing check
   events, a randsequence's rules and their items, assertion ports, clocking signals and skews, a covergroup's sample
-  function, bins' initializers and selections, and timing controls (`Timing`: a delay, a cycle delay, a repeated event
-  control, a block event control, or the family's event control).
+  function, bins' initializers and selections, timing controls (`Timing`: a delay, a cycle delay, a repeated event
+  control, a block event control, or the family's event control), and the `Group` above.
 - **Where a grammar position takes either of several**, a union of them: `Parameter`, `Connection` (an `expression`,
   a `Types` term, which lists named connections and empty arguments, or the language's own attributed and wildcard
   connections), `ModportMember`, `Prototype`, `Strength`, `Timing`, `CaseClause`, `ForInit`, `ConfigClause`,
@@ -106,9 +111,10 @@ PARTS = (
     "ModportSubroutine", "ModportClocking", "TfPort", "GateInstance", "UdpPort", "UdpInitial", "SpecparamAssignment",
     "TimingCheckEvent", "Instance", "AttributedConnection", "WildcardConnection", "ProductionRule", *PRODUCTIONS,
     "ProductionCaseItem", "AssertionPort", "ClockingSignal", "ClockingSkew", "SampleFunction", *INITIALIZERS,
-    "TransitionSequence", "TransitionStep", *SELECTS, *TIMINGS, "BlockEvent")
+    "TransitionSequence", "TransitionStep", *SELECTS, *TIMINGS, "BlockEvent", "Group")
 """The parts that hold no statement, value objects of what holds them, but a randsequence's code (`ProductionCode`),
-which holds items and statements as a block does."""
+which holds items and statements as a block does, and a conditional directive's group (`Group`), which holds the items
+and statements it governs."""
 
 UNIONS = ("Item", "Statement", "Port", "Parameter", "Connection", "ModportMember", "Prototype", "Strength", "Timing",
           "CaseClause", "ForInit", "Rule", "ConfigClause", "UdpHeaderPort", "Entry", "TimingCheckArgument",
@@ -214,6 +220,7 @@ def properties(_: Any, dialect: Any) -> dict[str, dict[str, Any]]:
         "AttributedPort": {"attributes": _.Attributes, "port": _.Port},
         "Comment": {"block": Bool, "text": Str, "trailing": Bool},
         "Directive": {"directive": dialect.Directive},
+        "Group": {"items": _.Items},
         # source text (A.1): design units, configurations and packages
         "ModuleDeclaration": {"extern": Bool, "keyword": Str, **{k: v for k, v in unit.items() if k != "extern"}},
         "InterfaceDeclaration": unit,
@@ -427,7 +434,7 @@ class _Dialect:
 
 def install(txn: Any) -> Any:
     """SystemVerilog's item, statement, clause and row kinds, their parts, its source text and its language's
-    singleton, upserted."""
+    singleton, upserted, and its group added to mbse-expressions' open union."""
     S, F = txn.Schemas, txn.Programs.Framework
     dialect = _Dialect(txn)
     T = dialect.Term
@@ -459,6 +466,7 @@ def install(txn: Any) -> Any:
 
     return txn.uid("mbse.Programs.SystemVerilog/1").mutations([lambda mu: mu.upsert(lambda u: u.exists([lambda p: p
         .symbols({"Language": S.OfObject, "SourceText": S.OfObject, "Error": S.OfObject,
+                  "Groups": S.OfUnion,  # mbse-expressions' open union
                   **{name: S.OfContainer for name in CONTAINERS}, **{name: S.OfUnion for name in UNIONS},
                   **{name: S.OfObject for name in KINDS + PARTS}})
         .spec([
@@ -514,6 +522,9 @@ def install(txn: Any) -> Any:
             named("TransitionSteps", lambda _: _.TransitionStep), named("BlockEvents", lambda _: _.BlockEvent),
             named("NamedTypes", lambda _: dialect.NamedType), named("ForInits", lambda _: _.ForInit),
             named("TimingCheckArguments", lambda _: _.TimingCheckArgument),
+            # mbse-expressions' open union, given this grammar's group
+            lambda _: _.Groups.name("Expressions.SystemVerilog.Preprocessor.Group").branches([
+                lambda t: t.name("group").schema([_.Group])]),
             # the kinds and their parts, each with its properties (`properties`)
             *(kind(name) for name in KINDS), *(part(name) for name in PARTS),
         ])]))])

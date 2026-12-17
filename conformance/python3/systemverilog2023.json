@@ -150,24 +150,77 @@
                 }
               },
               {
-                "error": {
+                "directive": {
                   "line": 7,
-                  "text": "`ifdef SIMULATION\n`define CHECKS 1\n`elsif FPGA\n`define CHECKS 2\n`else\n`define CHECKS 0\n`endif",
-                  "body": [
-                    {
-                      "directive": {
-                        "line": 12,
-                        "directive": {
-                          "definedirective": {
-                            "name": {
-                              "spelling": "CHECKS"
-                            },
-                            "body": "0"
+                  "directive": {
+                    "ifdefdirective": {
+                      "name": {
+                        "spelling": "SIMULATION"
+                      },
+                      "group": {
+                        "group": {
+                          "items": [
+                            {
+                              "directive": {
+                                "line": 8,
+                                "directive": {
+                                  "disabledtext": {
+                                    "text": "`define CHECKS 1"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "alternative": {
+                        "elsifdirective": {
+                          "name": {
+                            "spelling": "FPGA"
+                          },
+                          "group": {
+                            "group": {
+                              "items": [
+                                {
+                                  "directive": {
+                                    "line": 10,
+                                    "directive": {
+                                      "disabledtext": {
+                                        "text": "`define CHECKS 2"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "alternative": {
+                            "elsedirective": {
+                              "group": {
+                                "group": {
+                                  "items": [
+                                    {
+                                      "directive": {
+                                        "line": 12,
+                                        "directive": {
+                                          "definedirective": {
+                                            "name": {
+                                              "spelling": "CHECKS"
+                                            },
+                                            "body": "0"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
                           }
                         }
                       }
                     }
-                  ]
+                  }
                 }
               },
               {
@@ -8019,36 +8072,136 @@
                       }
                     },
                     {
-                      "error": {
+                      "directive": {
                         "line": 269,
-                        "text": "`ifdef (SIMULATION && !FPGA || TRACE -> SIMULATION)\n    initial $display(\"traced\");\n`elsif (FPGA)\n    initial $display(\"on the board\");\n`endif",
-                        "body": [
-                          {
-                            "initialconstruct": {
-                              "line": 270,
-                              "body": {
-                                "expressionstatement": {
-                                  "line": 270,
-                                  "expression": {
-                                    "systemcall": {
-                                      "name": "$display",
-                                      "arguments": [
-                                        {
-                                          "literal": {
-                                            "value": {
-                                              "str": "traced"
+                        "directive": {
+                          "ifdefdirective": {
+                            "condition": {
+                              "parenthesizedexpression": {
+                                "expression": {
+                                  "binaryexpression": {
+                                    "left": {
+                                      "binaryexpression": {
+                                        "left": {
+                                          "binaryexpression": {
+                                            "left": {
+                                              "nameexpression": {
+                                                "name": {
+                                                  "identifier": {
+                                                    "spelling": "SIMULATION"
+                                                  }
+                                                }
+                                              }
                                             },
-                                            "text": "\"traced\""
+                                            "operator": "&&",
+                                            "right": {
+                                              "unaryexpression": {
+                                                "operator": "!",
+                                                "operand": {
+                                                  "nameexpression": {
+                                                    "name": {
+                                                      "identifier": {
+                                                        "spelling": "FPGA"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "operator": "||",
+                                        "right": {
+                                          "nameexpression": {
+                                            "name": {
+                                              "identifier": {
+                                                "spelling": "TRACE"
+                                              }
+                                            }
                                           }
                                         }
-                                      ]
+                                      }
+                                    },
+                                    "operator": "->",
+                                    "right": {
+                                      "nameexpression": {
+                                        "name": {
+                                          "identifier": {
+                                            "spelling": "SIMULATION"
+                                          }
+                                        }
+                                      }
                                     }
+                                  }
+                                }
+                              }
+                            },
+                            "group": {
+                              "group": {
+                                "items": [
+                                  {
+                                    "initialconstruct": {
+                                      "line": 270,
+                                      "body": {
+                                        "expressionstatement": {
+                                          "line": 270,
+                                          "expression": {
+                                            "systemcall": {
+                                              "name": "$display",
+                                              "arguments": [
+                                                {
+                                                  "literal": {
+                                                    "value": {
+                                                      "str": "traced"
+                                                    },
+                                                    "text": "\"traced\""
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "alternative": {
+                              "elsifdirective": {
+                                "condition": {
+                                  "parenthesizedexpression": {
+                                    "expression": {
+                                      "nameexpression": {
+                                        "name": {
+                                          "identifier": {
+                                            "spelling": "FPGA"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "group": {
+                                  "group": {
+                                    "items": [
+                                      {
+                                        "directive": {
+                                          "line": 272,
+                                          "directive": {
+                                            "disabledtext": {
+                                              "text": "    initial $display(\"on the board\");"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
                                   }
                                 }
                               }
                             }
                           }
-                        ]
+                        }
                       }
                     },
                     {

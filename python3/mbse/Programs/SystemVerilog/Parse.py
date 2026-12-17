@@ -29,8 +29,12 @@ them. `_Reader` rewrites slang's syntax tree into the kinds and terms, one synta
 0.3 (`Verilog/_Reader.py`) but for how a node is built:
 
 - Directives and comments are read from the trivia of the tokens that start the items and statements of a list, and
-  of the token that closes the list. Conditional compilation becomes a tree of its branches; a branch the preprocessor
-  skipped keeps its text, the `Preprocessor`'s `disabledtext`.
+  of the token that closes the list. Conditional compilation becomes a `Preprocessor` conditional, each branch after it
+  the one before's `alternative`, as C Preprocessor's conditionals nest them: among a constraint block's items, its
+  branches' constraints its `items`; among items or statements, a `Directive` holding it, each branch's items and
+  statements its `group`, a `Programs.SystemVerilog.Group`, as C's `Parse` reads a conditional's. A branch the
+  preprocessor skipped keeps its text, the `Preprocessor`'s `disabledtext`, a `Directive` holding it among items or
+  statements.
 - A macro use that expands to a whole expression is the `Preprocessor`'s `macrousage`.
 - What an included file contributes is not part of the including file's tree, as the user decided (stage 5, "6(a)").
 - Positions are counted in characters (code points), never bytes, so that every implementation reports the same line.
@@ -67,8 +71,9 @@ Invalid syntax is kept, never raised, as the user decided for every language, as
 - **Where an item or a statement stands**, an `Error` (`Programs.SystemVerilog.Error`), with its line: slang reported
   an error within it that no inner item, statement or term holds (a missing token, as in `if (a begin`, tokens it
   skipped, or a diagnostic), or it is a construct the reader cannot hold (a macro use that is no whole expression, a
-  conditional directive that splits a construct). Its `text` is as written; its `body`, the items and statements read
-  within it, each block's among them, flattened. Tokens slang skipped between items are an `Error` of their own.
+  conditional directive that splits a construct, or one among a configuration's rules or a primitive's entries, which
+  no group holds). Its `text` is as written; its `body`, the items and statements read within it, each block's among
+  them, flattened. Tokens slang skipped between items are an `Error` of their own.
 - **Within an expression**, the dialect's `error` term, the innermost that holds an error: its `text` as written, its
   `terms` the expressions read within it; where slang expected a name and found none, the dialect's `missing` term,
   its `kind` slang's syntax kind.
@@ -548,10 +553,11 @@ class _Reader:
         return self.new(directive, "directive", directive=term)
 
     def items(self, members: Sequence[Any], closer: parsing.Token, convert: Callable[[Any], Any] | None = None,
-              terms: bool = False) -> list[Any]:
+              terms: bool = False, rows: bool = False) -> list[Any]:
         """The items (with `convert`, what it converts each member to) of a list, with the comments and directives
         before each and before `closer`, conditional compilation grouped into trees; with `terms`, a constraint
-        block's, whose comments and directives are terms."""
+        block's, whose comments and directives are terms; with `rows`, a configuration's rules or a primitive's
+        entries, which no group holds."""
         flat: list[tuple[str, Any, Any]] = []
         for member in members:
             flat.extend(self.leading(member.getFirstToken(), terms))
@@ -559,12 +565,12 @@ class _Reader:
                 converted = self.guarded(member, convert or self.item, terms)
                 flat.append(("item", member, converted))
         flat.extend(self.leading(closer, terms))
-        out = self.group(flat, 0, len(flat), None, terms)[0]
+        out = self.group(flat, 0, len(flat), None, terms, rows)[0]
         self.frames[-1].extend(out)
         return out
 
     def group(self, flat: list[tuple[str, Any, Any]], i: int, end: int, opener: Any,
-              terms: bool) -> tuple[list[Any], int]:
+              terms: bool, rows: bool) -> tuple[list[Any], int]:
         out: list[Any] = []
         while i < end:
             role, at, converted = flat[i]
@@ -572,7 +578,7 @@ class _Reader:
                 out.append(converted)
                 i += 1
             elif role == "if":
-                node, i = self.ifdef(flat, i, end, terms)
+                node, i = self.ifdef(flat, i, end, terms, rows)
                 out.append(node)
             elif opener is None:  # a closing or continuing line where none is open
                 out.append(self.lone(at, terms))
@@ -592,21 +598,24 @@ class _Reader:
             return _Node("error", text=text, terms=[])
         return self.new(directive, "error", text=text, body=[])
 
-    def ifdef(self, flat: list[tuple[str, Any, Any]], i: int, end: int, terms: bool) -> tuple[_Node, int]:
+    def ifdef(self, flat: list[tuple[str, Any, Any]], i: int, end: int, terms: bool,
+              rows: bool) -> tuple[_Node, int]:
+        """A conditional directive and the branches after it, each the one before's `alternative`, as C
+        Preprocessor's conditionals nest them: among a constraint block's items, the `Constraints` term; among items or
+        statements, a `Directive` holding it, each branch's lines its `group`; among rules or entries, which no group
+        holds, invalid syntax, its text as written."""
         opener = flat[i][1]
         node = self.condition(opener, _Node("ifdefdirective", negated=opener.kind.name == "IfNDefDirective"))
         try:
-            node.items, i = self.branch(opener, flat, i + 1, end, terms)
-            branches = []
+            i = self.governed(node, opener, flat, i + 1, end, terms, rows)
+            last = node
             while i < end and flat[i][0] == "elsif":
                 directive = flat[i][1]
-                branch = self.condition(directive, _Node("elsifdirective"))
-                branch.items, i = self.branch(directive, flat, i + 1, end, terms)
-                branches.append(branch)
-            node.branches = branches
+                last.alternative = last = self.condition(directive, _Node("elsifdirective"))
+                i = self.governed(last, directive, flat, i + 1, end, terms, rows)
             if i < end and flat[i][0] == "else":
-                node.has_else = True
-                node.alternative, i = self.branch(flat[i][1], flat, i + 1, end, terms)
+                last.alternative = last = _Node("elsedirective")
+                i = self.governed(last, flat[i][1], flat, i + 1, end, terms, rows)
         except _Invalid:  # no `endif: the conditional, as written, to the end of the list
             start = self.at(opener)
             self.consume(start, len(self.source.text))
@@ -615,29 +624,41 @@ class _Reader:
             return made, end
         if terms:
             return node, i + 1  # past its `endif
-        # among items and statements, a conditional's lines are mbse-programs' grammar, which mbse-expressions'
-        # `Preprocessor` holds in no property of the directive yet: invalid syntax until it does (reported)
+        if not rows:
+            return self.new(opener, "directive", directive=node), i + 1
+        # among rules or entries, which are no items, no group holds its lines, nor an `Error`'s body *(agent)*
         start = self.at(opener)
         stop = self.end(flat[i][1]) if i < end else self.end(opener)
         text = self.source.text[start:stop]
         self.consume(start, stop)
-        return self.new(opener, "error", text=text, body=self._flattened(node)), i + 1
+        return self.new(opener, "error", text=text, body=[]), i + 1
 
-    @staticmethod
-    def _flattened(node: _Node) -> list[Any]:
-        out = list(node.items or [])
-        for branch in node.branches or []:
-            out += branch.items or []
-        out += node.alternative or []
-        return [item for item in out if item.branch != "disabledtext"]
+    def governed(self, out: _Node, directive: Any, flat: list[tuple[str, Any, Any]], i: int, end: int, terms: bool,
+                 rows: bool) -> int:
+        """Where the lines a conditional's branch governs end, set on `out`, its term: among a constraint block's
+        items (or rows and entries), its `items`; among items or statements, its `group`, a `Group` holding them, as
+        C's conditionals hold theirs."""
+        lines, i = self.branch(directive, flat, i, end, terms, rows)
+        if terms or rows:
+            out.items = lines
+        else:
+            out.group = _Node("group", items=lines)
+        return i
 
     def branch(self, directive: Any, flat: list[tuple[str, Any, Any]], i: int, end: int,
-               terms: bool) -> tuple[list[Any], int]:
-        items, i = self.group(flat, i, end, directive, terms)
+               terms: bool, rows: bool) -> tuple[list[Any], int]:
+        """A branch's lines, and the text the preprocessor skipped, as written, after them, where there is any: the
+        `Preprocessor`'s `disabledtext`, a `Directive` holding it among items or statements."""
+        items, i = self.group(flat, i, end, directive, terms, rows)
         disabled = list(directive.disabledTokens)
-        if disabled:
-            text = "".join("".join(t.getRawText() for t in token.trivia) + token.rawText for token in disabled)
-            items = [*items, _Node("disabledtext", text=text.strip("\n").rstrip())]
+        text = "".join("".join(t.getRawText() for t in token.trivia) + token.rawText for token in disabled)
+        if text.strip():  # an empty branch skipped is no text
+            skipped = _Node("disabledtext", text=text.strip("\n").rstrip())
+            if not (terms or rows):
+                start = self.offset_of(disabled[0]) - len("".join(t.getRawText() for t in disabled[0].trivia))
+                start += len(text) - len(text.lstrip("\n"))  # where the text, stripped, starts
+                skipped = _Node("directive", line=self.source.line(start), directive=skipped)
+            items = [*items, skipped]
         return items, i
 
     def condition(self, directive: Any, out: _Node) -> _Node:
@@ -1080,7 +1101,7 @@ class _Reader:
         out = self.new(node, "udpdeclaration", name=self.identifier(node.name), labeled=node.endBlockName is not None,
                        ports=self.udp_ports(node.portList),
                        declarations=[self.udp_port(p) for p in _nodes(body.portDecls)],
-                       entries=self.items(_nodes(body.entries), body.endtable, convert=self.udp_entry))
+                       entries=self.items(_nodes(body.entries), body.endtable, convert=self.udp_entry, rows=True))
         if body.initialStmt is not None:
             initial = body.initialStmt
             out.initial = _Node("udpinitial", name=self.identifier(initial.name), value=self.expression(initial.value))
@@ -1176,7 +1197,7 @@ class _Reader:
                         labeled=node.blockName is not None,
                         localparams=[self.parameter(p) for p in _nodes(node.localparams)],
                         design=[self.config_cell(c) for c in _nodes(node.topCells)],
-                        rules=self.items(_nodes(node.rules), node.endconfig, convert=self.config_rule))
+                        rules=self.items(_nodes(node.rules), node.endconfig, convert=self.config_rule, rows=True))
 
     def config_cell(self, node: Any) -> _Node:
         return _Node("configcell", library=self.identifier(node.library) if node.library else None,

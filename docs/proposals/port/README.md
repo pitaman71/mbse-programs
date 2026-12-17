@@ -601,7 +601,9 @@ modules apply it; where a point needs a choice those decisions do not make, it n
   Within a constraint block, directives and comments are the `Constraints` terms that the dialect already lists.
 - **The crossover**: SystemVerilog's expression grammar holds statements in one place only, a conditional directive's
   branches where the directive stands among items or statements. The rule "the crossover should be modeled as a
-  property of T_A" applies there, and mbse-expressions does not yet provide the open union it needs (the gap, below).
+  property of T_A" applies there: each branch's `group`, of mbse-expressions' open union
+  `Expressions.SystemVerilog.Preprocessor.Group`, which `Programs.SystemVerilog.Group` extends, as C's `Group` extends
+  C Preprocessor's (Decided, 16).
   An assertion's action block, a `constraint` declaration's items and a property's or a sequence's declaration hold
   terms; they are no crossover.
 - **Invalid syntax is kept, never raised** (Decided, 5): `Programs.SystemVerilog.Error`, refining
@@ -674,22 +676,25 @@ nested event parentheses, is settled by the dialect's shape: the `Assertions` he
 one list, so `@((a) or b)` is read and printed as `@(a or b)`, a normalization of the kind 0.3 makes of `,` between
 events.
 
-**What mbse-expressions must provide.** At 0.18.3, as pinned, it provides the six dialects in both languages: their
+**What mbse-expressions must provide.** At 0.19.1, as pinned, it provides the six dialects in both languages: their
 schemas and installs; `define`s recording IEEE Std 1364-1995, 2001 and 2005 and IEEE Std 1800-2005, 2009, 2012, 2017
 and 2023 as editions, with the kinds each has and the grammar clauses each allows; each dialect's validation
 (`DIALECT.validate`); the family's printer, byte-identical in both languages; the binders' scopes, which `Definitions`
-reads; and the completeness data that divides slang's 533 syntax kinds, 229 mapped to the dialects and 304 left to
+reads; and the completeness data that divides slang's 533 syntax kinds, 230 mapped to the dialects and 303 left to
 mbse-programs, each with its reason, which is the inventory of `Statements`. It leaves reading SystemVerilog text to
-this repository, by design. One gap is reported, not designed around here
+this repository, by design. One gap was reported, not designed around here, and is met by mbse-expressions 0.19.0
+(Decided, 15)
 ([PRI-032: a sibling's gap is reported, not worked around](https://github.com/pitaman71/mbse-basis/blob/main/docs/PRINCIPLES.md#PRI-032)):
 
-- **No open union for a conditional directive's lines.** The `Preprocessor`'s `IfdefDirective` holds its branches'
-  items in `items` and `alternative`, and its `ElsifDirective` in `items`, each a container of `Constraints` terms. No
-  property of either is typed by an open union that mbse-programs extends and that the dialect declares a boundary
-  (`Terms.boundaries`), as `Expressions.C.Preprocessor.Group` is for C and C++. So a conditional directive that stands
-  among items or statements cannot hold them, as the crossover rule and stage 4's "3(a)" require. It is to be fixed in
-  mbse-expressions, in both implementations and a release, before `Parse` is built, as stage 4's open unions were; the
-  shape of the fix is mbse-expressions' to propose.
+- **No open union for a conditional directive's lines** (met). The `Preprocessor`'s `IfdefDirective` held its
+  branches' items in `items` and `alternative`, and its `ElsifDirective` in `items`, each a container of `Constraints`
+  terms. No property of either was typed by an open union that mbse-programs extends and that the dialect declares a
+  boundary (`Terms.boundaries`), as `Expressions.C.Preprocessor.Group` is for C and C++. So a conditional directive
+  that stands among items or statements could not hold them, as the crossover rule and stage 4's "3(a)" require.
+  mbse-expressions 0.19.0 gave the conditionals C Preprocessor's shape (its API, items 455 to 459): `ifdefdirective`,
+  `elsifdirective` and `elsedirective`, each chaining to the next through `alternative` and holding its `items`
+  (`Constraints`' terms, among a constraint block's items) and its `group`, of the open union
+  `Expressions.SystemVerilog.Preprocessor.Group`, a boundary, with the printer's hook `group`.
 
 Also reported, as wording to correct there: the dialects' docstrings and the completeness data's reasons say that
 mbse-programs holds a statement or an item "as an owned reference object", which stage 3 superseded.
@@ -758,13 +763,27 @@ And later, as the user decided:
     SystemVerilog's, rather than failing on a first line it lacks; C++'s printer shares the code.
 14. **An assertion's `else` capturing an outer `else` gets no rule**, as in C: the dangling `else` (8) reads `if`
     statements alone.
+15. **mbse-expressions 0.19.1 pinned** (21134a6), which holds 0.19.0, the SystemVerilog Preprocessor's conditionals in
+    C Preprocessor's shape, each branch's `group` of the open union `Expressions.SystemVerilog.Preprocessor.Group`,
+    and 0.19.1, `Framework.Standards.edition_has` guessing a stored edition's kinds from its neighbours' flagged
+    entries, kind by kind: so a hand-written C2y listing no kinds has C23's, and `check` gives it no problem (CCHK-11).
+    The completeness data maps 230 of slang's 533 syntax kinds, 303 left to mbse-programs.
+16. **The directive group done**, as C's: `Programs.SystemVerilog.Group` (`group`, its `items`) extends
+    `Expressions.SystemVerilog.Preprocessor.Group`, so a conditional directive among items or statements is a
+    `Directive` holding the conditional, each branch's items and statements its group, and a branch slang skipped a
+    `Directive` holding its `disabledtext`. `Parse` reads it, `Print` writes the group through the family printer's
+    `group` hook, at the directive's level, with a blank line around the conditional, as around one among constraints;
+    `Definitions` anchors and binds the group's items where the directive stands
+    (`items[3]:directive.alternative.group.items[0]`), and `Check` checks and validates them, located through the
+    directive's place, as C's. A conditional among a configuration's rules or a primitive's entries, which are no items,
+    stays invalid syntax, its text as written and no `body` *(agent)*.
 
 Deferred by the user: a long-running or caching reader for TypeScript, which would spare the store each read builds
 (about 13 s) by running Python once.
 
 **The stage builds, in order**: mbse-expressions' open union for a conditional directive's lines (both
-implementations, a release), and its re-pin; then `Programs.SystemVerilog` in Python (`Statements`, `Standards`,
-`Parse`, `Print`, `Definitions`, `Check`, the corpus), each suite at 100%; then TypeScript (the exchange, and the same modules but `Parse`'s reading), with the corpus byte-identical, `EQUIVALENCE` and both test
+implementations, a release, 0.19.0), and its re-pin (Decided, 15 and 16); then `Programs.SystemVerilog` in Python
+(`Statements`, `Standards`, `Parse`, `Print`, `Definitions`, `Check`, the corpus), each suite at 100%; then TypeScript (the exchange, and the same modules but `Parse`'s reading), with the corpus byte-identical, `EQUIVALENCE` and both test
 plans. Its size, roughly: about 165 kinds; in Python about 6,000 to 7,000 lines, against 0.3's 7,846 for Verilog, less
 what mbse-expressions now holds, and stage 4's 7,779 for C and C++; in TypeScript about 3,500 to 4,500 lines, since
 it has no parser of its own; and about 45 to 55 cases a language in five suites, ported from 0.3's 98.

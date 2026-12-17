@@ -34,7 +34,10 @@
 
 import { Objects, Terms } from "@mbse/expressions/Framework";
 import { Text as AssertionsText } from "@mbse/expressions/SystemVerilog/Assertions";
+import { Text as ConstraintsText } from "@mbse/expressions/SystemVerilog/Constraints";
 import { Text } from "@mbse/expressions/SystemVerilog/Expressions";
+import { Text as PatternsText } from "@mbse/expressions/SystemVerilog/Patterns";
+import { Text as PreprocessorText } from "@mbse/expressions/SystemVerilog/Preprocessor";
 import { Text as TypesText } from "@mbse/expressions/SystemVerilog/Types";
 import { Repr, Schemas } from "@mbse/schemas/Framework";
 
@@ -51,6 +54,10 @@ const _SIMPLE_CYCLES: readonly string[] = ["literal", "constant", "nameexpressio
   "macrousage"];
 const _NON_ANSI: readonly string[] = ["PortReference", "PortConcatenation", "ExplicitPort", "EmptyPort", "WildcardPort"];
 const _BLOCKS: readonly string[] = ["SeqBlock", "ParBlock"];
+/** The terms whose group this printer writes: a conditional directive's branches. */
+const _CONDITIONALS: readonly string[] = ["ifdefdirective", "elsifdirective", "elsedirective"];
+/** The family's `Text` modules, in the order its printer merges their tables (`Text.printer`). */
+const _TEXTS: readonly any[] = [Text, TypesText, PatternsText, AssertionsText, ConstraintsText, PreprocessorText];
 const _MULTILINE: readonly string[] = ["ModuleDeclaration", "InterfaceDeclaration", "ProgramDeclaration",
   "PackageDeclaration", "CheckerDeclaration", "UdpDeclaration", "SpecifyBlock", "ConfigDeclaration", "ClassDeclaration",
   "ConstraintDeclaration", "PropertyDeclaration", "SequenceDeclaration", "ClockingDeclaration", "CovergroupDeclaration",
@@ -142,6 +149,7 @@ function _prototype(node: _R): boolean {
 function _multiline(node: _R): boolean {
   const kind = node.kind;
   if (kind === "AttributedItem") return _multiline(node.item);
+  if (kind === "Directive") return Terms.kindOf(node.directive)[0] === "ifdefdirective"; // as among constraints
   if (kind === "FunctionDeclaration" || kind === "TaskDeclaration") return !_prototype(node);
   if (kind === "Coverpoint") return _some(node.items);
   if (kind === "CoverCross") return _some(node.body);
@@ -150,10 +158,38 @@ function _multiline(node: _R): boolean {
 
 type Lines = (p: Printer, node: any, level: number) => string[];
 
+/** The family's printer (`Text.printer`), but for a conditional directive's group, which it writes as the lines of its
+ * items and statements, by `printer`, at the level of the directive being printed, as C's `Print` writes C's groups. It
+ * keeps the record of each conditional it reads, since `Text.Printer` reads a term as its `Terms.Node`, which keeps
+ * none. */
+class _Terms extends Text.Printer {
+  readonly records = new Map<Terms.Node, any>(); // each conditional read, and its record
+
+  constructor(readonly printer: Printer) {
+    super(...(["TEXTS", "PRECEDENCE", "INLINE"].map((table) => new Map(
+      _TEXTS.flatMap((module) => [...module[table]])))) as [any, any, any]);
+  }
+
+  /** A term's `Node` (`Text.Printer.node`), a conditional's record kept. */
+  override node(value: any): Terms.Node {
+    const node = super.node(value);
+    if (_CONDITIONALS.includes(node.kind)) this.records.set(node, Terms.kindOf(value)[1]);
+    return node;
+  }
+
+  /** A conditional directive's group, the items and statements it governs, at the directive's level. */
+  override group(node: Terms.Node): string {
+    const held = _get(this.records.get(node), "group");
+    if (held === null) return "";
+    return this.printer.items(_all(new _R(Terms.kindOf(held)[1]).items), this.printer.level).join("\n");
+  }
+}
+
 /** Writes items, statements, clauses and rows as their lines, and their terms and helpers as mbse-expressions' family
- * printer writes them. */
+ * printer writes them, a conditional directive's group as its items' and statements' lines. */
 export class Printer {
-  readonly p = Text.printer();
+  readonly p: _Terms = new _Terms(this);
+  level = 0; // the level of the directive being printed, where its group's lines stand
 
   // Terms and helpers of the family
 
@@ -291,9 +327,13 @@ export class Printer {
     return Printer.prefixed(`${_INDENT.repeat(level)}${this.attributes(node.attributes)}`, this.item(inner, level));
   }
 
-  /** A directive, at the start of its line. */
-  directive(node: _R, _level: number): string[] {
-    return this.t(node.directive).split("\n");
+  /** A directive, at the start of its line; a conditional's group between its lines, at `level`. */
+  directive(node: _R, level: number): string[] {
+    const outer = this.level;
+    this.level = level;
+    const lines = this.t(node.directive).split("\n");
+    this.level = outer;
+    return lines;
   }
 
   // Design units
@@ -702,16 +742,20 @@ export class Printer {
       const head = this.t(value).split(")")[0] + ")"; // `foreach (array[variables])`, as the family writes it
       return this.constraint_headed(pad + head, node.subterms.get("body"), level);
     }
-    if (kind === "ifdefdirective") { // its branches' constraints laid out as the declaration's, at its level
-      const lines = [`\`${node.attributes.get("negated") ? "ifndef" : "ifdef"} ${this.macro_condition(node)}`];
-      lines.push(...this.constraint_items([...node.lists.get("items")!], level, lines));
-      for (const branch of _all(node.helpers.get("branches"))) {
-        lines.push(`\`elsif ${this.macro_condition(branch)}`);
+    if (_CONDITIONALS.includes(kind)) { // each branch's constraints laid out as the declaration's, at its level
+      const lines: string[] = [];
+      let branch: Terms.Node | null = node;
+      while (branch !== null) {
+        if (branch.kind === "ifdefdirective") {
+          lines.push(`\`${branch.attributes.get("negated") ? "ifndef" : "ifdef"} ${this.macro_condition(branch)}`);
+        } else if (branch.kind === "elsifdirective") {
+          lines.push(`\`elsif ${this.macro_condition(branch)}`);
+        } else {
+          lines.push("`else");
+        }
         lines.push(...this.constraint_items([...branch.many], level, lines));
-      }
-      if (node.attributes.get("has_else")) {
-        lines.push("`else");
-        lines.push(...this.constraint_items([...node.lists.get("alternative")!], level, lines));
+        const alternative: any = branch.subterms.get("alternative") ?? null;
+        branch = alternative === null ? null : this.p.node(alternative);
       }
       return [...lines, "`endif"];
     }

@@ -91,11 +91,16 @@
  *   step, nor is the branch that any other union holds. The compilation unit is `<unit>`. Anchors are equal as their
  *   text (`equals`), an anchor equal to its text, and a program keys them by it.
  * - **What has a statement's place**: items, statements, clauses (a `case` item, a `randcase` item and a production),
- *   rows (a configuration's rule and a primitive's table entry), directives, comments and `Error`s, and a production's
- *   code, which holds items. Where one stands within a part or a term, it is anchored at that place, followed by the
- *   statement places within: a production's code `items[0].items[1].body.productions[1]:rules[0].items[0]`, its items
+ *   rows (a configuration's rule and a primitive's table entry), directives, comments and `Error`s, a production's
+ *   code, which holds items, and a conditional directive's group (`Group`), which holds the items and statements it
+ *   governs. Where one stands within a part or a term, it is anchored at that place, followed by the statement places
+ *   within: a production's code `items[0].items[1].body.productions[1]:rules[0].items[0]`, its items
  *   `items[0].items[1].body.productions[1]:rules[0].items[0].items[0]`; a DPI import's prototype
- *   `items[4].items[0].prototype`.
+ *   `items[4].items[0].prototype`; a directive's group `items[0]:directive.group`, its items
+ *   `items[0]:directive.group.items[0]`, and its `` `else ``'s `items[0]:directive.alternative.group.items[0]`, as C's
+ *   `Definitions` anchors a group's statements.
+ * - **A conditional directive's groups bind** in the scope the directive stands in, as C's do; slang keeps a branch it
+ *   skipped as text, so only the branch it selected binds anything.
  * - **Where a name is bound is where it is written**: the name of a declarator, an assignment, a port, an instance, a
  *   design unit, a class, a function or a block, a label, an enumerator or a pattern's variable. What declares the name
  *   is declared too, so that `entity_of` gives what it defines: a declarator, an assignment, a port, an instance, an
@@ -125,10 +130,8 @@
  *   `sampler.counter`), as `Entity.qualified_name` writes it, and `$unit::` for the compilation unit.
  * - **Invalid syntax binds what slang recovered within it**, as C's: a `Programs.SystemVerilog.Error` is located in the
  *   scope it stands in, wherever it stands, and the items and statements recovered within it are defined in that scope;
- *   its own text binds nothing. `Parse` reads a conditional directive among items or statements as an `Error` until
- *   mbse-expressions provides the open union for its lines (stage 5's gap), and the items of the branch that slang
- *   selected, recovered within it, bind where it stands. An `error` term's recovered terms are visited as read, a name
- *   in them a use, and a `missing` term binds nothing.
+ *   its own text binds nothing. An `error` term's recovered terms are visited as read, a name in them a use, and a
+ *   `missing` term binds nothing.
  * - **Terms are read record by record** (`Objects.properties`, `Terms.kindOf`), as C's: this module reads the family's
  *   terms and helpers itself.
  */
@@ -143,8 +146,8 @@ import { KINDS, LANGUAGE } from "./Statements.js";
 
 const _UNIT = "<unit>";
 /** The schemas that have a statement's place: items, statements, clauses, rows, directives, comments, invalid syntax,
- * and a production's code, which holds items. */
-const _HOLDERS: ReadonlySet<string> = new Set([...KINDS, "Error", "ProductionCode"].map(
+ * a production's code, which holds items, and a conditional directive's group, which holds items and statements. */
+const _HOLDERS: ReadonlySet<string> = new Set([...KINDS, "Error", "ProductionCode", "Group"].map(
   (kind) => `${LANGUAGE}.${kind}`));
 /** The kind of entity a design unit's declaration declares. */
 const _UNITS: Readonly<Record<string, string>> = {
