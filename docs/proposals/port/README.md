@@ -745,10 +745,15 @@ And later, as the user decided:
     1800-2029) is not in. Its kinds are read from the entries of its designation, as C's `Check` reads them.
 11. **An `Error` with no text prints nothing**, as C's, Python 3's and TypeScript 5's printers print one, and what holds
     it on a line of its own (an attribute's, a label's) prints that line alone.
-12. **Kinds follow the neighbour rule**, in C's, C++'s and SystemVerilog's `Check`: whether an edition a dialect does
-    not represent has a kind is guessed from the dialect's neighbours' entries flagged `before` and `after`
-    (mbse-expressions' `Framework.Standards.edition_has`), as a grammar clause's verdict is, so that a hand-written C2y
-    no longer reports each term's kind. This replaces 10's last sentence; a problem is still `<what> needs <edition>`.
+12. **Kinds follow the neighbour rule**, in C's, C++'s, SystemVerilog's, Python 3's and TypeScript 5's `Check`:
+    whether an edition a dialect does not represent has a kind is guessed from the dialect's neighbours' entries
+    flagged `before` and `after` (mbse-expressions' `Framework.Standards.edition_has`), as a grammar clause's verdict
+    is, so that a hand-written C2y, Python 3.16 or TypeScript 5.10 no longer reports each term's kind. The rule is
+    [grammar clauses by version](../../../../mbse-basis/proposals/GRAMMAR-CLAUSES.md), "Decided in stage 3", 1: a
+    kind's membership answers for an edition, stored or not, from its neighbours' flagged entries. So Python Patterns'
+    kinds are guessed for Python 3.0 to 3.9 by its 3.10 entries, flagged `before`, as its grammar clauses already were:
+    a `match` statement before 3.10 reports the statement and its `case` clauses, not its patterns' kinds. This replaces
+    10's last sentence; a problem is still `<what> needs <edition>`.
 13. **C's attributed statement holding an `Error` with no text prints its attributes' line alone**, as 11 has
     SystemVerilog's, rather than failing on a first line it lacks; C++'s printer shares the code.
 14. **An assertion's `else` capturing an outer `else` gets no rule**, as in C: the dangling `else` (8) reads `if`

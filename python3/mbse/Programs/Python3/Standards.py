@@ -29,8 +29,9 @@ annotation which is hacky anyway"):
   `Check` reads them.
 
 A kind's availability is then read as mbse-expressions' are (`Expressions.Framework.Standards`): `kinds(standard)`
-lists a version's, and a kind is available in a version where some dialect's standard of that name lists it; a grammar
-clause, where `allows(standard, clause)` says so.
+lists a version's, and a kind is available in a version where some dialect's standard of that name lists it, or,
+where a dialect does not represent the version, where its neighbours' flagged entries guess it is (`edition_has`);
+a grammar clause, where `allows(standard, clause)` says so.
 
 The grammar clauses, each named as `Check` reports it: `Import.is_lazy` and `ImportFrom.is_lazy` (3.15), `AugAssign.op
 '@'` (3.5), `FunctionDef`'s, `AsyncFunctionDef`'s and `ClassDef`'s `type_params` (3.12), and PEP 614's decorator,
