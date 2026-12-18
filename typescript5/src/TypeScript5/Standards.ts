@@ -28,8 +28,9 @@
  *   store back. `Check` reads them.
  *
  * A kind's availability is then read as mbse-expressions' are (`Expressions.Framework.Standards`): `kinds(standard)`
- * lists a version's, and a kind is available in a version where some dialect's standard of that name lists it; a grammar
- * clause, where `allows(standard, clause)` says so.
+ * lists a version's, and a kind is available in a version where some dialect's standard of that name lists it, or,
+ * where a dialect does not represent the version, where its neighbours' flagged entries guess it is (`edition_has`);
+ * a grammar clause, where `allows(standard, clause)` says so.
  *
  * The grammar clauses, each named as `Check` reports it, as the 0.3 language had them within TypeScript 5
  * (`TypeScript/Syntax.py`, `FEATURES`): `VariableDeclaration.declarationKind`'s `'using'` and `'await using'` (5.2),

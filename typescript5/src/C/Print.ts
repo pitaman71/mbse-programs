@@ -45,8 +45,9 @@
  *   listed is refused, TypeError, rather than printed wrong.
  * - **Invalid syntax prints as written**, as for TypeScript 5: an `Error` where a statement or a member stands, its
  *   text, its first line at its level and the others as the source indented them, and nothing for the statements
- *   recovered within it, which its text holds already; where a `for`'s initializer stands, its text in its place. An
- *   `error` or a `missing` term, as `Text.Printer` writes it.
+ *   recovered within it, which its text holds already; where a `for`'s initializer stands, its text in its place; an
+ *   `Error` with no text, nothing, and an attributed statement holding one its attributes' line alone, as
+ *   SystemVerilog's `Print` prints them. An `error` or a `missing` term, as `Text.Printer` writes it.
  */
 
 import { Objects, Terms } from "@mbse/expressions/Framework";
@@ -388,9 +389,12 @@ export class Printer extends Text.Printer {
     return [`${_INDENT.repeat(outer)}${head}:`, ...this.statement_lines(statement, level)];
   }
 
+  /** A statement with its attributes, which start its first line; the attributes' line alone where the statement
+   * prints none (an `Error` with no text), as SystemVerilog's `Print` prints one. */
   attributed(node: any, level: number): string[] {
     const inner = this.statement_lines(_one(node.statement), level);
     const head = _many(node.attributes).map((a) => this.written(a)).join(" ");
+    if (inner.length === 0) return [_INDENT.repeat(level) + head];
     const rest = inner[0]!.trimStart();
     inner[0] = `${_INDENT.repeat(level)}${head}${rest === ";" ? "" : " "}${rest}`;
     return inner;

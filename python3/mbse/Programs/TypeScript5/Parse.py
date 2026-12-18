@@ -12,7 +12,7 @@ branch of `Programs.TypeScript5.Statement`, holding its properties, its line and
 clauses and its class members, nested (stage 3's design, "the whole tree as values"). Its frame binds the program, and
 assigns it its tree.
 
-As the port decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#stage-3-the-whole-tree-as-values)),
+As the port decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#stage-3-the-whole-tree-as-values)),
 the whole tree is values: statements are `Programs.TypeScript5`'s kinds (`Statements`), value objects nested in the
 program's `body`; expressions are mbse-expressions' `TypeScript5` terms, types `TypeScript Types` terms and binding
 patterns `TypeScript Patterns` terms, nested values too, written through the builders (mbse-expressions' TypeScript

@@ -19,7 +19,12 @@
  * What a version has is read from data, as mbse-expressions records it (mbse-basis [CAP-268: standards as tagged data](mbse:mbse-basis/docs/capabilities/CAP-268.md#decided)):
  * a statement or clause kind is available where a standard of that version's name, among those `Programs.Python3`
  * covers, lists its schema (`Standards`); a term's kind, where one of those of `Python3`, `Python Types` or `Python
- * Patterns` does (`Standards.DIALECTS`). A kind no standard lists (an extension, invalid syntax, a helper) is not checked: `check` skips invalid syntax, a
+ * Patterns` does (`Standards.DIALECTS`). Where a dialect does not represent a version the language covers
+ * (`Python Patterns`, Python 3.0 to 3.9, or a Python 3.16 written by hand in the language), whether it has a kind is
+ * guessed from the dialect's neighbours' flagged entries (`Framework.Standards.edition_has`), as a grammar clause is,
+ * below, and as C's `Check` reads a kind, as the user decided (mbse-basis [grammar clauses by
+ * version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md), "Decided in stage 3", 1). A kind no standard lists (an
+ * extension, invalid syntax, a helper) is not checked: `check` skips invalid syntax, a
  * `Programs.Framework.Error` and an `error` or `missing` term, which `validate` reports *(agent)*.
  * A kind's problem is `<kind> needs <the first version that has it>`: a statement's kind by its name (`TypeAlias`), a
  * term's by its tag (`namedexpr`).
@@ -196,13 +201,20 @@ function _places(prop: string, indices: readonly number[] | null): string[] {
   return indices === null ? [`.${prop}`] : indices.map((i) => `.${prop}[${i}]`);
 }
 
-/** What the store's standards say: the target version, each kind's schema's versions, by its schema's name, and
- * each dialect's grammar clauses and its standard of the target's name. */
+/** What the store's standards say: the target version, the versions the language covers, each kind a standard
+ * lists, by its schema's name, with its schema and the dialects whose standards list it, and each dialect's grammar
+ * clauses and its standard of the target's name. A kind and a grammar clause are each read against its dialect's
+ * version of each version's name, or, where its dialect does not represent it, guessed from the dialect's flagged
+ * neighbours by revision (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`), as C's `Check`
+ * reads them: so a version the language covers and its dialects do not, a hand-written Python 3.16, has the
+ * kinds its nearest neighbour has, as the user decided. */
 class _Availability {
   readonly target: Version;
   readonly name: string;
   readonly revision: [string, unknown];
-  readonly versions = new Map<string, Version[]>();
+  readonly editions: [string, [string, unknown], Version][];
+  readonly listed = new Map<string, [unknown, Map<string, any>]>();
+  readonly having = new Map<string, Version[]>();
   readonly grammar = new Map<string, [any, Set<string>]>();
 
   constructor(store: any, version: Version | string) {
@@ -217,14 +229,16 @@ class _Availability {
     this.target = _version(target);
     this.name = String(ExpressionStandards.designationOf(target));
     this.revision = ExpressionStandards.properties(target).get("revision") as [string, unknown];
+    this.editions = [...ExpressionStandards.standards(language)].map(([name, own]) =>
+      [name, ExpressionStandards.properties(own).get("revision") as [string, unknown], _version(own)]);
     for (const dialect of DIALECTS) {
       const singleton = store.singleton(dialect);
       const standards = ExpressionStandards.standards(singleton);
       if (standards.size === 0) throw new LookupError(`${dialect} covers no version: run Standards.prepare on the store`);
       for (const standard of standards.values()) {
         for (const kind of ExpressionStandards.kinds(standard) as { name: string }[]) {
-          if (!this.versions.has(kind.name)) this.versions.set(kind.name, []);
-          this.versions.get(kind.name)!.push(_version(standard)); // Python's set: membership and least alike
+          if (!this.listed.has(kind.name)) this.listed.set(kind.name, [kind, new Map()]);
+          this.listed.get(kind.name)![1].set(dialect, singleton);
         }
       }
       const kinds = new Set([...ExpressionStandards.grammarClauses(singleton).values()].map(
@@ -234,11 +248,21 @@ class _Availability {
   }
 
   /** The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no
-   * standard lists it. */
+   * standard lists it. Each version the language covers has it where a dialect listing it has it in that version,
+   * or, not representing that version, is guessed to (`Framework.Standards.edition_has`), as C's `Check` reads it;
+   * its problem names the first that has it. */
   kind(schema: string, what: string): string[] {
-    const versions = this.versions.get(schema);
-    if (versions === undefined || versions.some((each) => _compare(each, this.target) === 0)) return [];
-    const first = [...versions].sort(_compare)[0]!; // Python's min
+    const listed = this.listed.get(schema);
+    if (listed === undefined) return [];
+    if (!this.having.has(schema)) {
+      const [kind, singletons] = listed;
+      this.having.set(schema, this.editions.filter(([name, revision]) => [...singletons.values()].some(
+        (singleton) => ExpressionStandards.editionHas(singleton, name, revision, kind)))
+        .map(([, , version]) => version));
+    }
+    const having = this.having.get(schema)!;
+    if (having.some((each) => _compare(each, this.target) === 0)) return [];
+    const first = [...having].sort(_compare)[0]!; // Python's min
     return [`${what} needs Python ${first.join(".")}`];
   }
 

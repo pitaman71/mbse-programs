@@ -30,10 +30,14 @@ What a version has is read from data, as mbse-expressions records it (mbse-basis
 a statement, clause or member kind is available where a standard of that version's name, among those
 `Programs.TypeScript5` covers, lists its schema (`Standards`); a term's kind, where one of those of `TypeScript5`,
 `TypeScript Types` or `TypeScript Patterns` does (`Standards.DIALECTS`). Every kind is in every version of TypeScript 5.
-A kind no standard lists is not checked: JSX, an extension outside every version, as mbse-expressions' `TypeScript5`
-marks it, a part or a helper, and invalid syntax, a `Programs.TypeScript5.Error` and an `error` or `missing` term,
-which `validate` reports *(agent)*. A kind's problem is `<kind> needs <the first version that has it>`: a statement's
-kind by its name (`AccessorProperty`), a term's by its tag (`importexpression`).
+Where a dialect does not represent a version the language covers (a TypeScript 5.10 written by hand in the language),
+whether it has a kind is guessed from the dialect's neighbours' flagged entries (`Framework.Standards.edition_has`), as
+a grammar clause is, below, and as C's `Check` reads a kind, as the user decided (mbse-basis [grammar clauses by
+version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md), "Decided in stage 3", 1). A kind no standard lists is not
+checked: JSX, an extension outside every version, as mbse-expressions' `TypeScript5` marks it, a part or a helper, and
+invalid syntax, a `Programs.TypeScript5.Error` and an `error` or `missing` term, which `validate` reports *(agent)*. A
+kind's problem is `<kind> needs <the first version that has it>`: a statement's kind by its name (`AccessorProperty`),
+a term's by its tag (`importexpression`).
 
 What a property's value makes available within a kind is data too, grammar clauses (mbse-basis [grammar clauses by
 version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md)), read as mbse-expressions reads them
@@ -171,8 +175,13 @@ def _version(standard: Any) -> Version:
 
 
 class _Availability:
-    """What the store's standards say: the target version, each kind's schema's versions, by its schema's name, and
-    each dialect's grammar clauses and its standard of the target's name."""
+    """What the store's standards say: the target version, the versions the language covers, each kind a standard
+    lists, by its schema's name, with its schema and the dialects whose standards list it, and each dialect's grammar
+    clauses and its standard of the target's name. A kind and a grammar clause are each read against its dialect's
+    version of each version's name, or, where its dialect does not represent it, guessed from the dialect's flagged
+    neighbours by revision (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`), as C's `Check`
+    reads them: so a version the language covers and its dialects do not, a hand-written TypeScript 5.10, has the
+    kinds its nearest neighbour has, as the user decided."""
 
     def __init__(self, store: Any, version: Version | str):
         language = store.singleton(LANGUAGE)
@@ -182,7 +191,10 @@ class _Availability:
             raise LookupError(f"{LANGUAGE} covers no version {version!r}: run Standards.prepare on the store")
         self.target, self.name = _version(target), str(ExpressionStandards.designation_of(target))
         self.revision = ExpressionStandards.properties(target)["revision"]
-        self.versions: dict[str, set[Version]] = {}
+        self.editions = [(name, ExpressionStandards.properties(own)["revision"], _version(own))
+                         for name, own in ExpressionStandards.standards(language).items()]
+        self.listed: dict[str, tuple[Any, dict[str, Any]]] = {}
+        self.having: dict[str, list[Version]] = {}
         self.grammar: dict[str, tuple[Any, set[str]]] = {}
         for dialect in DIALECTS:
             singleton = store.singleton(dialect)
@@ -191,18 +203,25 @@ class _Availability:
                 raise LookupError(f"{dialect} covers no version: run Standards.prepare on the store")
             for standard in standards.values():
                 for kind in ExpressionStandards.kinds(standard):
-                    self.versions.setdefault(kind.name, set()).add(_version(standard))
+                    self.listed.setdefault(kind.name, (kind, {}))[1][dialect] = singleton
             kinds = {ExpressionStandards.grammar_clause(clause)["kind"].name
                      for clause in ExpressionStandards.grammar_clauses(singleton).values()}
             self.grammar[dialect] = (singleton, kinds)
 
     def kind(self, schema: str, what: str) -> list[str]:
         """The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no
-        standard lists it."""
-        versions = self.versions.get(schema)
-        if not versions or self.target in versions:
+        standard lists it. Each version the language covers has it where a dialect listing it has it in that version,
+        or, not representing that version, is guessed to (`Framework.Standards.edition_has`), as C's `Check` reads it;
+        its problem names the first that has it."""
+        if schema not in self.listed:
             return []
-        return [f"{what} needs TypeScript {'.'.join(map(str, min(versions)))}"]
+        if schema not in self.having:
+            kind, singletons = self.listed[schema]
+            self.having[schema] = [version for name, revision, version in self.editions if any(
+                ExpressionStandards.edition_has(singleton, name, revision, kind)  # type: ignore[arg-type]
+                for singleton in singletons.values())]
+        having = self.having[schema]
+        return [] if self.target in having else [f"{what} needs TypeScript {'.'.join(map(str, min(having)))}"]
 
     def nearest(self, dialect: Any, clause: Any) -> str:
         """The version nearest the target that allows a grammar clause: the first after it, else the last before it."""

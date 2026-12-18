@@ -1,7 +1,7 @@
 """Standards: the editions of C++ the language `Programs.Cpp` covers, as data, the statement kinds each has, and the
 grammar clauses each allows.
 
-As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#decided),
+As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#decided),
 question 4), each language is a singleton by name, owning its statement kinds, "its standards recorded as data, as for
 C and C++"; and, asked how C and C++ divide into major versions: "Maybe C11, C17, C23 Cpp17, cpp20, cpp23". Stage 4
 takes them as mbse-expressions' C++ dialects have them, ISO/IEC 14882:2017, 2020 and 2024, and records them as

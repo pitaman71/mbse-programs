@@ -1,7 +1,7 @@
 """Standards: the versions of TypeScript 5 the language `Programs.TypeScript5` covers, as data, the statement kinds
 each has, and its statements' grammar clauses, which each allows or forbids.
 
-As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../../docs/proposals/port/README.md#decided),
+As the user decided for the port ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md#decided),
 question 4), each language is a singleton by name, owning its statement kinds, "its standards recorded as data, as for
 C and C++"; and on which: "Use Typescript 5.0-5.9 to version the typescript5 standards." This records them as
 mbse-expressions records its dialects' (mbse-basis [CAP-268: standards as tagged data](mbse:mbse-basis/docs/capabilities/CAP-268.md#decided)),
@@ -27,8 +27,9 @@ version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md)):
   store back. `Check` reads them.
 
 A kind's availability is then read as mbse-expressions' are (`Expressions.Framework.Standards`): `kinds(standard)`
-lists a version's, and a kind is available in a version where some dialect's standard of that name lists it; a grammar
-clause, where `allows(standard, clause)` says so.
+lists a version's, and a kind is available in a version where some dialect's standard of that name lists it, or,
+where a dialect does not represent the version, where its neighbours' flagged entries guess it is (`edition_has`);
+a grammar clause, where `allows(standard, clause)` says so.
 
 The grammar clauses, each named as `Check` reports it, as the 0.3 language had them within TypeScript 5
 (`TypeScript/Syntax.py`, `FEATURES`): `VariableDeclaration.declarationKind`'s `'using'` and `'await using'` (5.2),
