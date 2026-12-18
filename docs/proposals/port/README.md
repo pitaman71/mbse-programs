@@ -763,7 +763,7 @@ And later, as the user decided:
     SystemVerilog's, rather than failing on a first line it lacks; C++'s printer shares the code.
 14. **An assertion's `else` capturing an outer `else` gets no rule**, as in C: the dangling `else` (8) reads `if`
     statements alone.
-15. **mbse-expressions 0.19.1 pinned** (21134a6), which holds 0.19.0, the SystemVerilog Preprocessor's conditionals in
+15. **mbse-expressions 0.19.1 pinned** (661a577, main's merge of #90 and #92), which holds 0.19.0, the SystemVerilog Preprocessor's conditionals in
     C Preprocessor's shape, each branch's `group` of the open union `Expressions.SystemVerilog.Preprocessor.Group`,
     and 0.19.1, `Framework.Standards.edition_has` guessing a stored edition's kinds from its neighbours' flagged
     entries, kind by kind: so a hand-written C2y listing no kinds has C23's, and `check` gives it no problem (CCHK-11).
@@ -776,7 +776,12 @@ And later, as the user decided:
     `Definitions` anchors and binds the group's items where the directive stands
     (`items[3]:directive.alternative.group.items[0]`), and `Check` checks and validates them, located through the
     directive's place, as C's. A conditional among a configuration's rules or a primitive's entries, which are no items,
-    stays invalid syntax, its text as written and no `body` *(agent)*.
+    stays invalid syntax, its text as written and no `body`, as the user decided (17).
+17. **The preprocessor's tree stays merged into the language's, frozen**, as the user decided: the standards keep the
+    two apart (C and C++'s translation phases 1 to 4, IEEE 1364 clause 19 and IEEE 1800 clause 22), and their separation
+    is mbse-basis [CAP-337: the preprocessor's syntax tree separate from the language's](../../../../mbse-basis/docs/capabilities/CAP-337.md), future. Until
+    it is met, the directive groups of C, C++ and SystemVerilog are kept as built and not extended: no group of a
+    configuration's rules or a primitive's entries.
 
 Deferred by the user: a long-running or caching reader for TypeScript, which would spare the store each read builds
 (about 13 s) by running Python once.
