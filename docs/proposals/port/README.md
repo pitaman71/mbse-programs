@@ -676,7 +676,7 @@ nested event parentheses, is settled by the dialect's shape: the `Assertions` he
 one list, so `@((a) or b)` is read and printed as `@(a or b)`, a normalization of the kind 0.3 makes of `,` between
 events.
 
-**What mbse-expressions must provide.** At 0.19.1, as pinned, it provides the six dialects in both languages: their
+**What mbse-expressions must provide.** At 0.19.2, as pinned, it provides the six dialects in both languages: their
 schemas and installs; `define`s recording IEEE Std 1364-1995, 2001 and 2005 and IEEE Std 1800-2005, 2009, 2012, 2017
 and 2023 as editions, with the kinds each has and the grammar clauses each allows; each dialect's validation
 (`DIALECT.validate`); the family's printer, byte-identical in both languages; the binders' scopes, which `Definitions`
@@ -755,19 +755,21 @@ And later, as the user decided:
     flagged `before` and `after` (mbse-expressions' `Framework.Standards.edition_has`), as a grammar clause's verdict
     is, so that a hand-written C2y, Python 3.16 or TypeScript 5.10 no longer reports each term's kind. The rule is
     [grammar clauses by version](../../../../mbse-basis/proposals/GRAMMAR-CLAUSES.md), "Decided in stage 3", 1: a
-    kind's membership answers for an edition, stored or not, from its neighbours' flagged entries. So Python Patterns'
-    kinds are guessed for Python 3.0 to 3.9 by its 3.10 entries, flagged `before`, as its grammar clauses already were:
-    a `match` statement before 3.10 reports the statement and its `case` clauses, not its patterns' kinds. This replaces
-    10's last sentence; a problem is still `<what> needs <edition>`.
+    kind's membership answers for an edition, stored or not, from its neighbours' flagged entries. Python Patterns'
+    kinds, which its oldest edition, 3.10, added, are flagged no `before` since mbse-expressions 0.19.2 (15), so a
+    `match` statement before 3.10 reports its patterns' kinds too, as before the rule. This replaces 10's last
+    sentence; a problem is still `<what> needs <edition>`.
 13. **C's attributed statement holding an `Error` with no text prints its attributes' line alone**, as 11 has
     SystemVerilog's, rather than failing on a first line it lacks; C++'s printer shares the code.
 14. **An assertion's `else` capturing an outer `else` gets no rule**, as in C: the dangling `else` (8) reads `if`
     statements alone.
-15. **mbse-expressions 0.19.1 pinned** (661a577, main's merge of #90 and #92), which holds 0.19.0, the SystemVerilog Preprocessor's conditionals in
-    C Preprocessor's shape, each branch's `group` of the open union `Expressions.SystemVerilog.Preprocessor.Group`,
-    and 0.19.1, `Framework.Standards.edition_has` guessing a stored edition's kinds from its neighbours' flagged
-    entries, kind by kind: so a hand-written C2y listing no kinds has C23's, and `check` gives it no problem (CCHK-11).
-    The completeness data maps 230 of slang's 533 syntax kinds, 303 left to mbse-programs.
+15. **mbse-expressions 0.19.2 pinned** (bd4f53a, main's merge of #93), which holds 0.19.0, the SystemVerilog
+    Preprocessor's conditionals in C Preprocessor's shape, each branch's `group` of the open union
+    `Expressions.SystemVerilog.Preprocessor.Group`; 0.19.1, `Framework.Standards.edition_has` guessing a stored
+    edition's kinds from its neighbours' flagged entries, kind by kind: so a hand-written C2y listing no kinds has
+    C23's, and `check` gives it no problem (CCHK-11); and 0.19.2, the kinds a dialect's oldest edition added flagged no
+    `before`, so an unrepresented Python 3.9, C99, C++14 or C++03 lacks them (12). The completeness data maps 230 of
+    slang's 533 syntax kinds, 303 left to mbse-programs.
 16. **The directive group done**, as C's: `Programs.SystemVerilog.Group` (`group`, its `items`) extends
     `Expressions.SystemVerilog.Preprocessor.Group`, so a conditional directive among items or statements is a
     `Directive` holding the conditional, each branch's items and statements its group, and a branch slang skipped a
