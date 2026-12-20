@@ -357,7 +357,8 @@ Redrawn for the siblings as they stand: mbse-schemas 0.27.0 (`c64cb18`, CAP-315 
 which still pins mbse-schemas `<0.27`. As the user decided (2026-11-16): CAP-312 and CAP-314 land in mbse-schemas first,
 as necessary to stabilize it with CAP-316; once they do and mbse-expressions is re-pinned to them, that pair of commits is
 this port's freeze point, and the siblings take only additive changes until the port lands. Work that parallelizes runs
-meanwhile. Python only; TypeScript and the equivalence gate follow in stage 3 (proposed).
+meanwhile. Python only; TypeScript and the equivalence gate followed in stage 3, and stage 6 removed what the stages had
+set aside, so that equivalence is a merge criterion again ([Stage 6](#stage-6-tutorials-skill-readme-equivalence-release), Decided, 1).
 
 **Written to 0.27's rules from the start** ([CAP-315](../../../../mbse-basis/docs/capabilities/CAP-315.md), mbse-schemas'
 `tests/37_Lifetimes.ipynb`), so that the freeze point's bump changes no code:
@@ -733,7 +734,7 @@ offered:
    the included file contributes is not part of that tree. The option not taken was each included file read into the
    workspace as a `File` of its own.
 7. **0.3's Verilog code stays set aside**, "7(a)", with the rest of 0.3's code, as stages 2 to 4 left theirs, until one
-   stage removes all of it.
+   stage removes all of it: stage 6 removes it ([Stage 6](#stage-6-tutorials-skill-readme-equivalence-release), Decided, 1).
 
 And later, as the user decided:
 
@@ -802,7 +803,28 @@ committed with their outputs: case study 6 writes frames rather than Reachable s
 mbse-expressions' dialects directly, since the bridges go, with no `this`. The skill, `SKILL.md` and its references,
 is rewritten to the new API and copied into both packages. The README, `AGENTS.md` and `EQUIVALENCE.md` describe the
 languages as the port leaves them. The release is 0.4.0, tagged `v0.4.0` in both packages, and mbse-codegen-python
-ports after it.
+ports after it (superseded: 0.7.0, Decided, 2).
+
+**Decided** by the user (2026-12-19), once asked which stage removes 0.3's set-aside code, since stage 5's decision 7
+named none:
+
+1. **Stage 6 removes all of 0.3's set-aside code**: "Stage 6 removes all of 0.3's set-aside code": the 0.3 modules in
+   both languages (`Bridges`, `Ccpp`, `Python`, `TypeScript`, `Verilog` and `Framework/Syntax`), 0.3's suites 01 to 22
+   but `17_Skill` (SKL), which stage 6 brings back with the skill, as [PRI-016: guidance written once](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-016)
+   and [PRI-036: every program in a skill is complete and run; fragments are tagged as fragments](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-036) decided it, and the four 0.3 grammars in
+   `conformance/*/`. With nothing set aside, what let TypeScript lag Python goes from this repository: `pyproject.toml`'s
+   `--ignore` and coverage `omit`, `tsconfig.json`'s and `.c8rc.json`'s `exclude`, the notebook runner's `SET_ASIDE`,
+   and `EQUIVALENCE.md`'s section on the port. Equivalence is a merge criterion again, as
+   [PRI-028: both implementations change together](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-028) states it: the
+   same case IDs and assertions in both languages' tests and tutorials, 100% coverage of both, byte-identical corpora,
+   and no difference but those `EQUIVALENCE.md` lists.
+2. **The release is 0.7.0**: "The release is 0.7.0", tagged `v0.7.0`, superseding 0.4.0 above, which the earlier stages'
+   bumps (0.4.0 to 0.6.0) had passed: removing 0.3's modules is a change dependents must adapt to, so the minor version
+   goes up ([PRI-031: the version is the contract](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-031)).
+
+mbse-codegen-python still builds on the modules removed (`Framework.Syntax` and Python's 0.3 syntax nodes), so it stays
+pinned to a release before them (0.3.28, `<0.4`, as its `siblings.json` and `pyproject.toml` have it) until its own
+port, reported to the user as its gap.
 
 ## Risks
 
