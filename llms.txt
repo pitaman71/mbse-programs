@@ -1,8 +1,8 @@
 # mbse-programs
 
-> Programs as language-neutral data: complete abstract syntax trees, built on mbse-schemas, that a transpiler builds, reads and rewrites in memory without parsing or printing strings. Each language's kinds cover the union of its standards and record which standard has each construct; standards parse source text into trees through an established parser and print trees back. The languages are Ccpp (C and C++: kinds for C++26 and C23, with C++17 and C++20 parsed by tree-sitter-cpp), Python (kinds following Python's `ast` through 3.15, with Python 3.12 and 3.14 parsed by tree-sitter-python, checked against CPython) and TypeScript (TypeScript and JavaScript: kinds following typescript-estree through TypeScript 5.9 and ES2025, with JSX, parsed by tree-sitter-typescript, checked against typescript-estree) and Verilog (Verilog and SystemVerilog: kinds for SystemVerilog 2023's design subset and verification constructs, with Verilog-2005 and SystemVerilog 2017 and 2023 read by slang, which TypeScript runs through the Python implementation). A transpiler translates a subset of TypeScript into Python, tree to tree, and a bridge carries expressions between mbse-expressions' Python dialect and Python's trees. Equivalent Python (`mbse.Programs`) and TypeScript (`@mbse/programs`) implementations give the same trees and byte-identical JSON.
+> Programs as language-neutral data: complete abstract syntax trees, held as mbse-schemas data in a store, that a transpiler builds, reads and rewrites without parsing or printing strings. A file is a reference object the workspace owns by its path, holding its tree as one value: its statements are value objects of its language's kinds, and its expressions are terms of mbse-expressions' dialects. Each language covers every version of its standards, as data, and its source text is read through an established parser and printed back. The languages are Python 3 (3.0 to 3.15, statements following `ast`, parsed by tree-sitter-python, checked against CPython), TypeScript 5 (5.0 to 5.9 and JavaScript, with JSX, following typescript-estree, parsed by tree-sitter-typescript), C (C11 to C23, parsed by tree-sitter-c), C++ (C++17 to C++23, parsed by tree-sitter-cpp) and SystemVerilog (IEEE 1800-2005 to 2023, Verilog its subset, read by slang, which TypeScript runs through the Python implementation). A transpiler translates a subset of TypeScript 5 into Python 3, tree to tree. Equivalent Python (`mbse.Programs`) and TypeScript (`@mbse/programs`) implementations give the same trees and byte-identical JSON; equivalence is a merge criterion.
 
-Trees are plain mutable objects with typed properties; every kind has an mbse-schemas meta-schema, so trees serialize as JSON or YAML. `Definitions` gives the entities a program declares and resolves names from where they are written.
+Each language's `Definitions` gives the entities a program declares and resolves names from where they are written, each place an anchor in its file; `Check` checks a file against a version.
 
 ## Why
 
@@ -14,15 +14,13 @@ Trees are plain mutable objects with typed properties; every kind has an mbse-sc
 
 ## Using it
 
-- [Agent skill](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/SKILL.md): when to use it, the practices that prevent most mistakes, and references loaded per task
-- [Python](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/references/python.md) and [TypeScript](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/references/typescript.md): a complete program, cheat sheet and traps
-- [Languages](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/references/languages.md) and [transpiling](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/references/transpiling.md): each language's kinds, standards and gaps; rewriting, transpilers and bridges
-- [README](https://github.com/pitaman71/mbse-programs/blob/main/README.md): a complete example in each language
-- [FEA-008: expressive program models](https://github.com/pitaman71/mbse-basis/blob/main/docs/features/FEA-008.md), in mbse-basis, with its capabilities: trees, standards, Ccpp, Python and TypeScript, parsing and its known gaps, printing, definitions, transpiling, bridges, and open questions
+- [Agent skill](https://github.com/pitaman71/mbse-programs/blob/main/skills/mbse-programs/SKILL.md): when to use it, the practices that prevent most mistakes, the languages, and each how linked to its case in each language
+- [README](https://github.com/pitaman71/mbse-programs/blob/main/README.md): an example in each language
+- [FEA-008: expressive program models](https://github.com/pitaman71/mbse-basis/blob/main/docs/features/FEA-008.md), in mbse-basis, with its capabilities: trees, standards, each language, parsing and its known gaps, printing, definitions, transpiling, and open questions
 
 ## Optional
 
 - [EQUIVALENCE.md](https://github.com/pitaman71/mbse-programs/blob/main/docs/EQUIVALENCE.md): how the two implementations are kept identical
 - [AGENTS.md](https://github.com/pitaman71/mbse-programs/blob/main/AGENTS.md): for agents changing this repository
 - [mbse-schemas](https://github.com/pitaman71/mbse-schemas): the schemas trees are serialized with
-- [mbse-expressions](https://github.com/pitaman71/mbse-expressions): the expressions the bridges carry
+- [mbse-expressions](https://github.com/pitaman71/mbse-expressions): the dialects whose terms are the languages' expressions

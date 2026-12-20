@@ -2,8 +2,8 @@
 
 A program declares entities (namespaces, classes, functions, variables, ...) in scopes. Each `Entity` records the
 syntax nodes that declare it and the one that defines it; each `Scope` maps names to the entities declared in it and
-knows where unqualified lookup goes next. A language builds a `Program` from its trees (for Ccpp,
-`Ccpp.Definitions.define`), and every language's programs are read through these classes.
+knows where unqualified lookup goes next. A language builds a `Program` from its trees (for C,
+`C.Definitions.define`), and every language's programs are read through these classes.
 
 Lookup follows what every language shares:
 

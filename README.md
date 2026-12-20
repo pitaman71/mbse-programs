@@ -7,87 +7,58 @@
 syntax tree is data, so generators build and rewrite real programs, not text templates, and print them through each
 language's established tooling. It is the code layer of the mbse repositories' [executable specifications](MBSE.md).
 
-Programs as language-neutral data: complete abstract syntax trees, which a transpiler builds, reads and rewrites in
-memory without ever parsing or printing a string. Each language's trees cover the union of its most recent standards,
-every detail included, and record which standard has each construct. Standards parse source text into trees, delegating
-to an established parser, and print trees back into source text. Trees are [mbse-schemas](https://github.com/pitaman71/mbse-schemas)
-data, so they can be stored and sent as JSON or YAML.
+Programs as language-neutral data: complete abstract syntax trees, held as
+[mbse-schemas](https://github.com/pitaman71/mbse-schemas) data in a store. A file is a reference object that the
+workspace owns by its path, and it holds its tree as one value: its statements are value objects of its language's
+kinds, and its expressions are terms of [mbse-expressions](https://github.com/pitaman71/mbse-expressions)' dialects,
+complete to the language's standards. A transpiler builds, reads and rewrites trees without ever parsing or printing a
+string. Each language covers every version of its standards, which are data in the store, so a tree is checked against
+the version it deploys to. Source text is read through an established parser, and printed back with the parentheses
+and layout the grammar needs.
 
-The languages are Ccpp, C and C++ as one tree language, with C++17 and C++20 parsed by
-[tree-sitter-cpp](https://github.com/tree-sitter/tree-sitter-cpp); Python, whose kinds follow Python's own `ast`
-module through Python 3.15, with Python 3.12 and 3.14 parsed by
-[tree-sitter-python](https://github.com/tree-sitter/tree-sitter-python); and TypeScript, TypeScript and JavaScript as
-one tree language whose kinds follow typescript-estree, with TypeScript 5.0 and 5.9 and ES2020 and ES2025, each with
-JSX or without, parsed by [tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript); and Verilog,
-Verilog and SystemVerilog as one tree language, with Verilog-2005 and SystemVerilog 2017 and 2023 read by
-[slang](https://github.com/MikePopoloski/slang), a complete SystemVerilog front end. A first transpiler translates a
-subset of TypeScript into Python, tree to tree.
+The languages are `Python3`, Python 3.0 to 3.15, whose statements follow Python's own `ast`, parsed by
+[tree-sitter-python](https://github.com/tree-sitter/tree-sitter-python); `TypeScript5`, TypeScript 5.0 to 5.9 and
+JavaScript, whose statements follow typescript-estree, parsed by
+[tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript); `C`, C11 to C23, parsed by
+[tree-sitter-c](https://github.com/tree-sitter/tree-sitter-c); `Cpp`, C++17 to C++23, reusing C's kinds, parsed by
+[tree-sitter-cpp](https://github.com/tree-sitter/tree-sitter-cpp); and `SystemVerilog`, IEEE 1800-2005 to 2023 with
+Verilog, IEEE 1364, its subset, read by [slang](https://github.com/MikePopoloski/slang), a complete SystemVerilog front
+end. A transpiler translates the TypeScript 5 that ordinary code is written in into Python 3, tree to tree.
 
 ```python
-from mbse.Programs.Ccpp import Ccpp17, Ccpp20, Syntax as S
-from mbse.Programs.Framework.Syntax import walk
+from mbse.Programs.Python3 import Check, Definitions, Parse, Print, Standards, store
+from mbse.Expressions.Python.Python3 import Expressions as P
 
-unit = Ccpp20.parse("int twice(int x) { return x * 2; }\nint y = twice(3);\n")
-for node in walk(unit):
-    if isinstance(node, S.Identifier) and node.spelling == "twice":
-        node.spelling = "doubled"
-Cc = S.LANGUAGE.Builders   # a fluent builder per kind
-unit.items.append(Cc.StaticAssertDeclaration().keyword("static_assert").condition(
-    lambda b: b.BinaryExpression().left(Cc.IntegerLiteral().spelling("1")).operator("<=>")
-    .right(Cc.IntegerLiteral().spelling("2"))).create())
-Ccpp20.print(unit)   # 'int doubled(int x) {\n    return x * 2;\n}\nint y = doubled(3);\nstatic_assert(1 <=> 2);\n'
-Ccpp17.check(unit)   # ["items[2].condition: BinaryExpression.operator '<=>' needs C++20"]
+programs = store()            # the schemas a Python 3 program needs, installed
+programs.transaction(Parse.parse("def area(w, h):\n    x = w * h\n    return x\n", "area.py"))
+program = Definitions.define(programs, "area.py")
+print(program.named("x"))     # [Anchor('body[0].body[0]:targets[0]'), Anchor('body[0].body[1]:value')]
+print(Print.print_module(programs, "area.py"))
+Standards.prepare(programs)   # the versions of Python 3, as data
+print(Check.check(programs, "area.py", (3, 12)))   # []
 ```
 
 ```typescript
-import { Ccpp17, Ccpp20, Syntax as S } from "@mbse/programs/Ccpp";
-import { walk } from "@mbse/programs/Framework/Syntax";
+import { Check, Definitions, Parse, Print, Standards, store } from "@mbse/programs/Python3";
 
-const unit = Ccpp20.parse("int twice(int x) { return x * 2; }\nint y = twice(3);\n");
-for (const node of walk(unit)) {
-  if (node instanceof S.Identifier && node.spelling === "twice") node.spelling = "doubled";
-}
-const Cc = S.LANGUAGE.Builders; // a fluent builder per kind, typed
-unit.items.push(Cc.StaticAssertDeclaration().keyword("static_assert").condition((b) => b.BinaryExpression()
-  .left(Cc.IntegerLiteral().spelling("1")).operator("<=>").right(Cc.IntegerLiteral().spelling("2"))).create());
-Ccpp20.print(unit);
-Ccpp17.check(unit);
+const programs = store();
+programs.transaction(Parse.parse("def area(w, h):\n    x = w * h\n    return x\n", "area.py"));
+const program = Definitions.define(programs, "area.py");
+console.log(program.named("x").map(String)); // [ 'body[0].body[0]:targets[0]', 'body[0].body[1]:value' ]
+console.log(Print.print_module(programs, "area.py"));
+Standards.prepare(programs);
+console.log(Check.check(programs, "area.py", [3, 12])); // []
 ```
 
-The same, for Python:
-
-```python
-from mbse.Programs.Framework.Syntax import walk
-from mbse.Programs.Python import Python314, Syntax as P
-
-module = Python314.parse("def twice(x):\n    return x * 2\n\nprint(twice(3))\n")
-for node in walk(module):
-    if isinstance(node, P.Identifier) and node.spelling == "twice":
-        node.spelling = "doubled"
-Py = P.LANGUAGE.Builders
-module.body.insert(0, Py.Import().is_lazy(True).add_names(lambda b: b.name(lambda b: b.add_names("json"))).create())
-Python314.check(module)   # ['body[0]: Import.is_lazy needs Python 3.15']
-module.body[0].is_lazy = False
-Python314.print(module)   # 'import json\n\n\ndef doubled(x):\n    return x * 2\n\n\nprint(doubled(3))\n'
-```
-
-And for TypeScript, whose JavaScript is the editions of ECMAScript:
-
-```python
-from mbse.Programs.Framework.Syntax import walk
-from mbse.Programs.TypeScript import ECMAScript2025, TypeScript59, Syntax as T
-
-program = TypeScript59.parse("function twice(x: number) { return x * 2; }\nconst y = twice(3);\n")
-for node in walk(program):
-    if isinstance(node, T.Identifier) and node.name == "twice":
-        node.name = "doubled"
-TypeScript59.print(program)   # 'function doubled(x: number) {\n    return x * 2;\n}\nconst y = doubled(3);\n'
-ECMAScript2025.check(program)[0]   # 'body[0].params[0].typeAnnotation: TSTypeAnnotation is not ECMAScript'
-```
+The [tutorials](python3/tutorials/README.md) go on from there: rewriting a place in a transaction, renaming by what
+names refer to, five languages in one store, trees on the wire, transpiling, and constraints placed in generated code.
 
 It has two equivalent implementations, in Python and TypeScript, with the same API, the same messages, the same trees
 and byte-identical JSON. Python imports it from `mbse.Programs` (next to `mbse.Schemas`, in the shared `mbse` namespace
-package), TypeScript from `@mbse/programs` (next to `@mbse/schemas`).
+package), TypeScript from `@mbse/programs` (next to `@mbse/schemas`). Equivalence is a merge criterion, as mbse-basis
+[PRI-028: both implementations change together](../mbse-basis/docs/PRINCIPLES.md#PRI-028) states it: a change merges
+only with the same case IDs and assertions in both languages' tests and tutorials, 100% coverage of both,
+byte-identical corpora, and no difference but those [Equivalence](docs/EQUIVALENCE.md) lists.
 
 ## Getting started
 
@@ -148,8 +119,8 @@ npm test                       # type-check and run the test suites and the tuto
 
 | Read | For |
 |---|---|
-| [Python tutorial](python3/tutorials/README.md), [TypeScript tutorial](typescript5/tutorials/README.md) | Nine case studies, from code as text to code generated from constraints: trees, rewriting, standards, names, three languages, snapshots, transpiling, and bridges into Python and into hardware. Start here. |
-| mbse-basis [FEA-008: expressive program models](../mbse-basis/docs/features/FEA-008.md) | The design, as its capabilities' detail files: trees, standards, each language, parsing and its gaps, printing, definitions, transpiling, bridges to mbse-expressions, and open questions |
+| [Python tutorial](python3/tutorials/README.md), [TypeScript tutorial](typescript5/tutorials/README.md) | Nine case studies, from code as text to code generated from constraints: trees in a store, rewriting, versions, names, five languages, frames and transactions on the wire, transpiling, and constraints placed in Python and in hardware. Start here. |
+| mbse-basis [FEA-008: expressive program models](../mbse-basis/docs/features/FEA-008.md) | The design, as its capabilities' detail files: trees, standards, each language, parsing and its gaps, printing, definitions, transpiling, and open questions |
 | [Equivalence](docs/EQUIVALENCE.md) | How the two implementations are kept equivalent, and where they deliberately differ |
 | [Guide for AI agents](AGENTS.md), [Agent skill](skills/mbse-programs/SKILL.md), [Summary for LLMs](llms.txt) | Guidance for AI agents, layered so each loads only what its task needs. The skill also ships inside both packages |
 | [Python test plan](python3/tests/TestPlan.md), [TypeScript test plan](typescript5/tests/TestPlan.md) | The test suites |
@@ -159,50 +130,40 @@ npm test                       # type-check and run the test suites and the tuto
 
 ```
 docs/                     how the implementations are kept equivalent (EQUIVALENCE.md); the design is mbse-basis FEA-008's
-python3/                  Python implementation: mbse/Programs (Framework, Ccpp, Python, TypeScript, Transpilers, Bridges, Conformance), tests and tutorials
-typescript5/              TypeScript implementation: src (Framework, Ccpp, Python, TypeScript, Transpilers, Bridges, Conformance), tests and tutorials
-skills/                   the agent skill (SKILL.md plus per-task references); skills/sync.sh copies it into both packages
+python3/                  Python implementation: mbse/Programs (Framework, Python3, TypeScript5, C, Cpp, SystemVerilog, Transpilers, Conformance), tests and tutorials
+typescript5/              TypeScript implementation: src (Framework, Python3, TypeScript5, C, Cpp, SystemVerilog, Transpilers, Conformance), tests and tutorials
+skills/                   the agent skill (SKILL.md), linking the tutorials' cases; skills/sync.sh copies it into both packages
 conformance/              the corpus's sources, the files each implementation writes from them, and the transpilers'
                           programs
 ```
 
 ## Status
 
-Built in both languages: the framework (trees, meta-schemas and builders, validation, standards, traversal and
-in-place rewriting, and definitions with lookup), and four languages:
+Built in both languages, 0.7.0: the framework (the workspace, files and provenance; statements, clauses and invalid
+syntax as values; definitions with lookup and anchors; errors), and five languages, each with its statements as
+schemas, parsing, printing, definitions, checking against its versions as data, and a conformance corpus:
 
-- Ccpp: 171 kinds covering C++26 and C23, the standards C++17 and C++20 (and any year of C++ or C), parsing through
-  tree-sitter-cpp 0.23.4, printing, and the definitions of a translation unit.
-- Python: 86 kinds following `ast` through Python 3.15, the versions 3.12 and 3.14 (and any other), parsing through
-  tree-sitter-python 0.25.0 with nine corrections of its grammar, printing, and the definitions of a module with
-  Python's scoping. Checked against CPython 3.14 on its standard library.
-- TypeScript: 163 kinds following typescript-estree through TypeScript 5.9 and ES2025, with JSX, the standards
-  TypeScript 5.0 and 5.9 and ES2020 and ES2025 (and any other version or edition), each with JSX or without, parsing
-  through tree-sitter-typescript 0.23.2 with corrections of its grammar, printing, and the definitions of a program,
-  which keep values, types and namespaces apart. Checked against typescript-estree on 1,857 files.
-- Verilog: 281 kinds covering SystemVerilog 2023's design subset and its verification constructs (design units, ports of
-  every form, parameters, data types, declarations, procedural blocks, statements, generate constructs, instantiation,
-  functions and tasks, classes with their properties, methods and objects, constraints, `randomize() with` and
-  `randcase`, `randsequence`, sequences and properties, concurrent and immediate assertions, checkers, clocking blocks,
-  `let`, covergroups, attributes, every expression, tagged unions and `matches`, strengths, net types, aliases,
-  `defparam`, time units, gates, user-defined primitives, specify blocks, configurations and compiler directives), with
-  Verilog as a family of its own; the standards Verilog-2005 and SystemVerilog 2017 and 2023 (and any other year of
-  either), reading through slang 12.0.0 (`pyslang`), which TypeScript runs through the Python implementation, printing,
-  and the definitions of a source file with packages, imports, classes and hierarchical scopes. Comments, directives and
-  conditional compilation are kept as trees, and what is outside the kinds (a macro used where a whole
-  expression isn't, protected text) is refused by name.
+- `Python3`: Python 3.0 to 3.15, its expressions mbse-expressions' `Python3`, `Python Types` and `Python Patterns`
+  terms; parsing through tree-sitter-python 0.25.0, with a pre-pass for what it cannot parse. Checked against CPython.
+- `TypeScript5`: TypeScript 5.0 to 5.9 and JavaScript, with JSX, its expressions mbse-expressions' `TypeScript5`,
+  `TypeScript Types`, `TypeScript Patterns` and `TypeScript RegExp` terms; parsing through tree-sitter-typescript
+  0.23.2.
+- `C`: C11, C17 and C23 with the GNU extensions, its expressions mbse-expressions' `C`, `C Types` and
+  `C Preprocessor` terms; parsing through tree-sitter-c 0.24.2; the ABI applied at the call that needs one.
+- `Cpp`: C++17, C++20 and C++23, reusing C's kinds, its expressions mbse-expressions' `Cpp` and `Cpp Types` terms;
+  parsing through tree-sitter-cpp 0.23.4.
+- `SystemVerilog`: IEEE 1364-1995 to 2005 and IEEE 1800-2005 to 2023, its expressions the terms of mbse-expressions'
+  six SystemVerilog dialects; reading through slang 12.0.0 (`pyslang`), which TypeScript runs through the Python
+  implementation.
 
-And one transpiler, TypeScript to Python, over the subset of TypeScript that ordinary code is written in: statements,
-functions, classes, enums, imports and type annotations, with JavaScript's common globals and methods mapped to
-Python's. Its programs print the same in Node and, translated, in CPython.
+And one transpiler, TypeScript 5 to Python 3, over the subset of TypeScript that ordinary code is written in:
+statements, functions, classes, enums, imports and type annotations, with JavaScript's common globals and methods
+mapped to Python's. Its programs print the same in Node and, translated, in CPython.
 
-And two bridges, between mbse-expressions' Python and SystemVerilog dialects and Python's and Verilog's syntax trees,
-both ways: a constraint stored as data becomes a Python expression or function, or a SystemVerilog function,
-`constraint` block or assertion, and source becomes a constraint, in TypeScript too.
-
-Not built yet: the constructs the parsers cannot read (mbse-basis [CAP-038: every construct of Python's standards](../mbse-basis/docs/capabilities/CAP-038.md#blocked), [CAP-092: every construct of TypeScript's standards](../mbse-basis/docs/capabilities/CAP-092.md#blocked) and [CAP-093: every construct of C's and C++'s standards](../mbse-basis/docs/capabilities/CAP-093.md#blocked), Blocked) are built and
-printed but not parsed; overloads, dependent names, attributes and properties are not resolved; transpilers beyond the
-first are planned.
+Each parser's departures from its standards are enumerated in its `Parse` module, each handled or kept as invalid
+syntax; invalid syntax is kept, never raised. Not built yet: definitions don't choose among overloads or resolve members
+after `.` and `->`; transpilers beyond the first are planned. mbse-codegen-python still builds on 0.3's trees, so it
+stays pinned to a release before 0.4 until its own port.
 
 ---
 

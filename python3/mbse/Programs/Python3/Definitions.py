@@ -50,8 +50,8 @@ Decided by the agent where the port left it open, each *(agent)*:
 
 - **`Framework.Definitions` is kept and adapted**, not rewritten: `Entity` and `Scope` are independent of how a node
   is held and move as they were; `Program` gained `key(node)`, a node's identity by default, which this module's
-  `Program` overrides with an anchor's text, so that an anchor made anew finds what one made earlier recorded. Ccpp's,
-  TypeScript's and Verilog's definitions, set aside for the port, keep keying by identity.
+  `Program` overrides with an anchor's text, so that an anchor made anew finds what one made earlier recorded, as
+  every language's definitions now do.
 - **An anchor's text** is the statement's path, its parents' properties and indices from the module down
   (`body[1].orelse[0]`), then, for a place within it, `:`, the property, and the term's path, each property `.name` and
   each index `[i]` (`body[0]:targets[0].elts[1]`); the module is `<module>`. A term's kind is not a step: the term is

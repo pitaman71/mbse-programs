@@ -1,7 +1,7 @@
 /**
  * Writes this implementation's conformance files: `npm run conformance [directory]`.
  *
- * For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
+ * For each source in `conformance/sources` of each language (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
  * `.ts` and `.tsx`, C's `.c`, C++'s `.cpp`, SystemVerilog's `.sv`, read with `conformance/sources` on its include path,
  * where the file it includes is), it writes the
  * frame of the transaction its parse gives (`<source>.json`), as the user decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../docs/proposals/port/README.md),
@@ -14,9 +14,6 @@
  * It also writes, beside each program of `conformance/transpilers/typescript-to-python`, the Python it translates to
  * (`<program>.py`): the program parsed into a store holding both languages (`Transpilers.store()`), transpiled into the
  * module at `<program>.py`, and that module printed.
- *
- * The port brings the languages over one stage at a time: 0.3's grammars are set aside, their files left as 0.3 wrote
- * them.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

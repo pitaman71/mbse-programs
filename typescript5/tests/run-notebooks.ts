@@ -7,7 +7,7 @@
  *
  *   tsx tests/run-notebooks.ts [--typecheck] [notebook ...]
  *
- * With no notebooks named, it runs every notebook in tests/ but those set aside (`SET_ASIDE`).
+ * With no notebooks named, it runs every notebook in tests/ and tutorials/.
  *
  * `--typecheck` also type-checks every notebook with the project's tsconfig before running anything.
  */
@@ -26,15 +26,6 @@ interface Cell {
 }
 
 const CASE = /^##\s+([A-Z0-9]+-\d+[a-z]?)\s+·/m;
-
-/** The port (docs/proposals/port/README.md) brings the languages over one stage at a time: 0.3's suites, tutorials and
- * skill are set aside, as python3/pyproject.toml sets them aside, each restored with its stage. Run by name, a notebook
- * set aside still runs. */
-const SET_ASIDE = new Set(["01_Syntax.ipynb", "02_Ccpp.ipynb", "03_Parse.ipynb", "04_Print.ipynb", "05_Definitions.ipynb",
-  "06_Python.ipynb", "07_PythonParse.ipynb", "08_PythonPrint.ipynb", "09_PythonDefinitions.ipynb", "10_TypeScript.ipynb",
-  "11_TypeScriptParse.ipynb", "12_TypeScriptPrint.ipynb", "13_TypeScriptDefinitions.ipynb", "14_TypeScriptToPython.ipynb",
-  "15_PythonBridge.ipynb", "16_Conformance.ipynb", "17_Skill.ipynb", "18_Verilog.ipynb", "19_VerilogRead.ipynb",
-  "20_VerilogPrint.ipynb", "21_VerilogDefinitions.ipynb", "22_VerilogBridge.ipynb"]);
 
 function sourceOf(cell: Cell): string {
   return Array.isArray(cell.source) ? cell.source.join("") : cell.source;
@@ -86,7 +77,8 @@ const typecheck = args.includes("--typecheck");
 const requested = args.filter((a) => !a.startsWith("--"));
 const notebooks = requested.length > 0
   ? requested.map((n) => resolve(n))
-  : readdirSync(here).filter((n) => n.endsWith(".ipynb") && !SET_ASIDE.has(n)).sort().map((n) => join(here, n));
+  : [here, join(here, "../tutorials")].flatMap((folder) =>
+      readdirSync(folder).filter((n) => n.endsWith(".ipynb")).sort().map((n) => join(folder, n)));
 
 rmSync(build, { recursive: true, force: true });
 mkdirSync(build, { recursive: true });

@@ -1,6 +1,6 @@
 """Writes this implementation's conformance files: `python -m mbse.Programs.Conformance.write [directory]`.
 
-For each source in `conformance/sources` of a language ported so far (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
+For each source in `conformance/sources` of each language (`LANGUAGES`: Python 3's `.py`, TypeScript 5's
 `.ts` and `.tsx`, C's `.c`, C++'s `.cpp`, SystemVerilog's `.sv`, read with `conformance/sources` on its include path,
 where the file it includes is), it writes the frame of the transaction its parse gives (`<source>.json`), as the user decided ([Porting to the stabilized mbse-schemas and mbse-expressions](../../../../docs/proposals/port/README.md),
 "The corpora as frames"): a `References.OfFrame`, which is its journal (mbse-schemas' [CAP-318: support for decoupled code](mbse:mbse-basis/docs/capabilities/README.md#CAP-318)),
@@ -11,9 +11,6 @@ implementation must write the same bytes. The default directory is `conformance/
 It also writes, beside each program of `conformance/transpilers/typescript-to-python`, the Python it translates to
 (`<program>.py`): the program parsed into a store holding both languages (`Transpilers.store()`), transpiled into the
 module at `<program>.py`, and that module printed.
-
-The port brings the languages over one stage at a time: 0.3's grammars are set aside, their files left as 0.3 wrote
-them.
 """
 
 from __future__ import annotations
