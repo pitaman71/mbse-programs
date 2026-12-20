@@ -34,11 +34,14 @@ a statement, declaration or member kind is available where a standard of that ed
 Preprocessor` does (`Standards.DIALECTS`), of that designation, a dialect's editions of another language (C
 Preprocessor's C++ editions) not read: C23's attribute declarations, `nullptr` (a `constant`), `#elifdef` and
 `__has_include` (`hasincludeexpression`); and `_Pragma("...")`, C Preprocessor's `pragmaexpression`, which every edition
-has. A kind no standard lists is not checked: GNU's extensions (`asm`, a statement expression, `__extension__`, a label
-as a value, `&&l`, C's `labeladdressexpression`), outside every edition, as mbse-expressions' `C` marks them, a part or
-a helper (GNU's asm label, C Types' `AsmLabel`, among them), and invalid syntax, a `Programs.C.Error` and an `error` or
-`missing` term, which `validate` reports *(agent)*. A kind's problem is `<kind> needs <the first edition that has it>`:
-a statement's kind by its name (`AttributeDeclaration`), a term's by its tag (`constant`).
+has. Where a dialect does not represent an edition the language covers (a C2y written by hand in the language), whether
+it has a kind is guessed from the dialect's neighbours' flagged entries (`Framework.Standards.edition_has`), as the
+user decided, as a grammar clause is, below. A kind no standard lists is not checked: GNU's extensions (`asm`, a
+statement expression, `__extension__`, a label as a value, `&&l`, C's `labeladdressexpression`), outside every
+edition, as mbse-expressions' `C` marks them, a part or a helper (GNU's asm label, C Types' `AsmLabel`, among them),
+and invalid syntax, a `Programs.C.Error` and an `error` or `missing` term, which `validate` reports *(agent)*. A
+kind's problem is `<kind> needs <the first edition that has it>`: a statement's kind by its name
+(`AttributeDeclaration`), a term's by its tag (`constant`).
 
 What an edition changes within a kind is read from data too, its grammar clauses (mbse-basis [grammar clauses by
 version](mbse:mbse-basis/proposals/GRAMMAR-CLAUSES.md#decided)), each an edition allows or forbids: for each statement,
@@ -223,15 +226,17 @@ def _year(standard: Any) -> int:
 
 
 class _Availability:
-    """What the store's standards say of the target edition: each kind's schema's editions' years, by its schema's
-    name, among the editions the language covers by designation (a dialect's other editions, C Preprocessor's C++
-    editions in C's, not read); and each grammar clause the target forbids, by its kind's schema's name, with its
-    dialect and its problem. `language` is the singleton covering the editions, `edition` the target's common name or
-    designation, and `dialects` the singletons whose standards list kinds and whose grammar clauses `check` reads
-    *(agent: parameters, so that `Programs.Cpp.Check` reuses it)*.
+    """What the store's standards say of the target edition: each kind a standard lists, among the editions the
+    language covers by designation (a dialect's other editions, C Preprocessor's C++ editions in C's, not read), by
+    its schema's name, with its schema and the dialects whose standards list it; and each grammar clause the target
+    forbids, by its kind's schema's name, with its dialect and its problem. `language` is the singleton covering the
+    editions, `edition` the target's common name or designation, and `dialects` the singletons whose standards list
+    kinds and whose grammar clauses `check` reads *(agent: parameters, so that `Programs.Cpp.Check` reuses it)*.
 
-    A grammar clause is read against its dialect's edition of the target's designation, or, where its dialect does not
-    represent it, guessed from the dialect's flagged neighbours by revision (`Framework.Standards.edition_allows`)."""
+    A kind and a grammar clause are each read against its dialect's edition of each edition's designation, or, where
+    its dialect does not represent it, guessed from the dialect's flagged neighbours by revision
+    (`Framework.Standards.edition_has`, `Framework.Standards.edition_allows`): so an edition the language covers and
+    its dialects do not, a hand-written C2y, has the kinds its nearest neighbour has, as the user decided."""
 
     def __init__(self, store: Any, language: str, edition: str, dialects: tuple[str, ...]):
         target = ExpressionStandards.find(store.singleton(language), edition)
@@ -242,7 +247,10 @@ class _Availability:
         self.edition = ExpressionStandards.tags(target)[-1]
         self.years = {ExpressionStandards.tags(s)[-1]: _year(s) for s in covered.values()}
         self.names = {year: name for name, year in self.years.items()}
-        self.versions: dict[str, set[int]] = {}
+        self.editions = [(designation, ExpressionStandards.properties(own)["revision"], _year(own))
+                         for designation, own in covered.items()]
+        self.listed: dict[str, tuple[Any, dict[str, Any]]] = {}
+        self.having: dict[str, list[int]] = {}
         self.clauses: dict[str, dict[str, tuple[Any, dict[str, str]]]] = {}
         for dialect in dialects:
             singleton = store.singleton(dialect)
@@ -253,7 +261,7 @@ class _Availability:
                 if designation not in covered:  # another language's, as C Preprocessor's C++ editions are C's
                     continue
                 for kind in ExpressionStandards.kinds(standard):
-                    self.versions.setdefault(kind.name, set()).add(_year(standard))
+                    self.listed.setdefault(kind.name, (kind, {}))[1][dialect] = singleton
             self._forbidden(dialect, singleton)
 
     def _forbidden(self, dialect: str, singleton: Any) -> None:
@@ -276,11 +284,18 @@ class _Availability:
 
     def kind(self, schema: str, what: str) -> list[str]:
         """The problem of a kind, by its schema's name, that the target lacks: none where it has it, or where no
-        standard lists it."""
-        versions = self.versions.get(schema)
-        if not versions or self.target in versions:
+        standard lists it. Each edition the language covers has it where a dialect listing it has it in that edition,
+        or, not representing that edition, is guessed to (`Framework.Standards.edition_has`); its problem names the
+        first that has it."""
+        if schema not in self.listed:
             return []
-        return [f"{what} needs {self.names[min(versions)]}"]
+        if schema not in self.having:
+            kind, singletons = self.listed[schema]
+            self.having[schema] = [year for designation, revision, year in self.editions if any(
+                ExpressionStandards.edition_has(singleton, designation, revision, kind)  # type: ignore[arg-type]
+                for singleton in singletons.values())]
+        having = self.having[schema]
+        return [] if self.target in having else [f"{what} needs {self.names[min(having)]}"]
 
     def grammar_clauses(self, record: Any) -> list[str]:
         """The problems of the grammar clauses a record takes that the target forbids, in its dialect's order: `<its
