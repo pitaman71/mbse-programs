@@ -829,7 +829,7 @@ port, reported to the user as its gap.
 Decided by the agent in building it, for review, each *(agent)*:
 
 - **The nine case studies keep their problems and their order**, each step anchored by its case ID (`T01.1`) and the
-  same in both languages, as [PRI-035: tests are notebooks](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-035) has
+  same in both languages, as [PRI-035: tests are notebooks: one suite each, the same case IDs in the same order in both languages](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-035) has
   tutorials. What 0.3 showed that the stored trees no longer have is told as they have it: a place is an anchor that
   `Definitions` gives, and a change an upsert that writes down to it (case studies 2 and 4); parsing and printing keep
   what a version lacks, and `check` says where (3); one store holds several languages (5); a frame witnesses and a
