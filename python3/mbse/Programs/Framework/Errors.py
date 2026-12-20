@@ -24,9 +24,8 @@ class PrintError(ValueError):
 
 class TranspileError(ValueError):
     """A tree a transpiler cannot translate: a construct the target has no counterpart for, or one outside the
-    transpiler's subset. `path` locates its syntax node in the source tree: its anchor's text, where the tree is values
-    (`body[0]:expression.right`, `TypeScript5.Definitions.Anchor`), or its path in 0.3's trees, as `Parents.path` gives
-    it."""
+    transpiler's subset. `path` locates its syntax node in the source tree: its anchor's text
+    (`body[0]:expression.right`, `TypeScript5.Definitions.Anchor`)."""
 
     def __init__(self, message: str, path: str):
         super().__init__(f"{path}: {message}" if path else message)

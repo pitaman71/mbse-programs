@@ -14,9 +14,6 @@
  * It also writes, beside each program of `conformance/transpilers/typescript-to-python`, the Python it translates to
  * (`<program>.py`): the program parsed into a store holding both languages (`Transpilers.store()`), transpiled into the
  * module at `<program>.py`, and that module printed.
- *
- * The port brings the languages over one stage at a time: 0.3's grammars are set aside, their files left as 0.3 wrote
- * them.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

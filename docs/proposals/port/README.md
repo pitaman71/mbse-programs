@@ -826,6 +826,22 @@ mbse-codegen-python still builds on the modules removed (`Framework.Syntax` and 
 pinned to a release before them (0.3.28, `<0.4`, as its `siblings.json` and `pyproject.toml` have it) until its own
 port, reported to the user as its gap.
 
+Decided by the agent in building it, for review, each *(agent)*:
+
+- **The nine case studies keep their problems and their order**, each step anchored by its case ID (`T01.1`) and the
+  same in both languages, as [PRI-035: tests are notebooks](../../../../mbse-basis/docs/PRINCIPLES.md#PRI-035) has
+  tutorials. What 0.3 showed that the stored trees no longer have is told as they have it: a place is an anchor that
+  `Definitions` gives, and a change an upsert that writes down to it (case studies 2 and 4); parsing and printing keep
+  what a version lacks, and `check` says where (3); one store holds several languages (5); a frame witnesses and a
+  transaction rebuilds (6); a constraint translated to a dialect is a statement's expression as it stands, and an RTL
+  assertion's condition is evaluated as it stands (8 and 9). Case study 7 drops 0.3's step that ran the translation,
+  which TypeScript cannot run: TRN runs it. Each toolkit holds `outline`, `at` and `rewrite`, which read and write
+  through the builders and mbse-expressions' readers.
+- **The skill holds no programs and no per-language references**, as mbse-basis PRI-016 decided (2026-11-03): one
+  `SKILL.md`, each practice linking its tutorial steps in both languages. SKL-02, which ran the skill's programs, is
+  retired, and SKL-04 and SKL-05 check the links and the tutorials' steps, as mbse-expressions' SKL suite does.
+- **`deno.json` maps the ported modules**, so that the TypeScript tutorials run under Deno's Jupyter kernel.
+
 ## Risks
 
 - **Size**: question 1's (a) rewrites about 21,000 lines a language, every test case's and tutorial's construction of

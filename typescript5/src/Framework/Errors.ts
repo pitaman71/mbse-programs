@@ -23,9 +23,8 @@ export class PrintError extends Errors.ValueError {
 }
 
 /** A tree a transpiler cannot translate: a construct the target has no counterpart for, or one outside the transpiler's
- * subset. `path` locates its syntax node in the source tree: its anchor's text, where the tree is values
- * (`body[0]:expression.right`, `TypeScript5.Definitions.Anchor`), or its path in 0.3's trees, as `Parents.path` gives
- * it. */
+ * subset. `path` locates its syntax node in the source tree: its anchor's text
+ * (`body[0]:expression.right`, `TypeScript5.Definitions.Anchor`). */
 export class TranspileError extends Errors.ValueError {
   override name = "TranspileError";
 
